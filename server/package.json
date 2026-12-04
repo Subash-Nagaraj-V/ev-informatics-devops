@@ -1,0 +1,19 @@
+{
+  "name": "ev-informatics-server",
+  "version": "1.0.0",
+  "description": "Express + SQLite backend for EV charging station informatics",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/db/seed.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "express": "^4.19.2",
+    "node-cron": "^4.6.0"
+  }
+}

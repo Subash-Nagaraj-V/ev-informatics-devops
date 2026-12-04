@@ -1,0 +1,45 @@
+# Runs the whole platform with one command: `docker compose up --build`
+#   Frontend -> http://localhost:8080
+#   Backend  -> http://localhost:5000/api/health
+#
+# Two containers, matching the two-process setup you already run locally:
+# `backend` is the Express + SQLite API, `frontend` is the TanStack Start
+# SSR app. They don't talk to each other over the Docker network — the
+# browser calls the backend directly at its published port (see
+# src/lib/api.ts's API_BASE) — so this is really just "two independent
+# services on one host," not a service mesh. That's deliberate: it's the
+# simplest correct topology, and a fine base to build on once you start
+# exploring things like reverse proxies, internal networks, or Kubernetes.
+
+services:
+  backend:
+    build:
+      context: ./server
+    ports:
+      - "5000:5000"
+    env_file:
+      # OCM_API_KEY lives here (see server/.env.example) — kept out of this
+      # file so the key never ends up committed alongside the compose config.
+      - ./server/.env
+    environment:
+      PORT: "5000"
+    volumes:
+      # Named volume, not a bind mount: Docker owns the storage, and the
+      # SQLite DB + Open Charge Map cache survive `docker compose down` /
+      # rebuilds. Use `docker compose down -v` to wipe it and reseed fresh.
+      - backend-data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+    ports:
+      - "8080:3000"
+    environment:
+      PORT: "3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backend-data:

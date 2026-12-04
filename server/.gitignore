@@ -1,0 +1,15 @@
+node_modules
+.env
+*.log
+data.db
+data.db-journal
+data.db-wal
+data.db-shm
+src/db/ocm-cache.json
+
+# Generated station caches. Decided deliberately in a later step.
+src/db/ocm-raw-cache.json
+src/db/overpass-cache.json
+src/db/rejected-coordinates.json
+src/db/review-near-matches.json
+data/
