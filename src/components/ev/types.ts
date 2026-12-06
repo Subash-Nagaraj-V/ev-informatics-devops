@@ -13,7 +13,6 @@ export interface ConnectorInfo {
 export interface Filters {
   operators: Operator[];
   connectors: Connector[];
-  vehicleType: "all" | "car" | "bike";
   amenities: string[];
 }
 

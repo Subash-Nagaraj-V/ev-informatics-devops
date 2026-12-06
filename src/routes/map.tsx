@@ -27,7 +27,6 @@ function LiveMapPage() {
   const [filters, setFilters] = useState<Filters>({
     operators: [],
     connectors: [],
-    vehicleType: "all",
     amenities: [],
   });
   const hasInitializedFilters = useRef(false);
@@ -66,7 +65,6 @@ function LiveMapPage() {
       setFilters({
         operators: [...meta.operators],
         connectors: [...meta.connectors],
-        vehicleType: "all",
         amenities: [],
       });
     } else if (stations.length > 0) {
@@ -74,7 +72,6 @@ function LiveMapPage() {
       setFilters({
         operators: derivedMeta.operators,
         connectors: derivedMeta.connectors,
-        vehicleType: "all",
         amenities: [],
       });
     }
@@ -125,13 +122,6 @@ function LiveMapPage() {
             : [s.connectorType || "Unknown"];
           const matches = sTypes.some((ct) => filters.connectors.includes(ct));
           if (!matches) return false;
-        }
-        if (filters.vehicleType === "car") {
-          const v = s.supportedVehicles || ["car"];
-          if (!v.includes("car")) return false;
-        } else if (filters.vehicleType === "bike") {
-          const v = s.supportedVehicles || [];
-          if (!v.includes("bike")) return false;
         }
         if (filters.amenities && filters.amenities.length > 0) {
           const tags = s.amenityTags || [];

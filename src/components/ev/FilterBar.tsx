@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Car, Bike } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -29,45 +29,6 @@ export function FilterBar({ filters, onFiltersChange, operators, connectors }: P
 
   return (
     <div className="glass-sm flex flex-wrap items-center gap-3 px-4 py-2.5">
-      {/* Vehicle Type Toggle */}
-      <div className="flex items-center rounded-xl bg-secondary/60 p-1 font-sans">
-        <button
-          type="button"
-          onClick={() => onFiltersChange({ ...filters, vehicleType: "all" })}
-          className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-            filters.vehicleType === "all"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          All Vehicles
-        </button>
-        <button
-          type="button"
-          onClick={() => onFiltersChange({ ...filters, vehicleType: "car" })}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-            filters.vehicleType === "car"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Car className="h-3.5 w-3.5" />
-          Car
-        </button>
-        <button
-          type="button"
-          onClick={() => onFiltersChange({ ...filters, vehicleType: "bike" })}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-            filters.vehicleType === "bike"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Bike className="h-3.5 w-3.5" />
-          Bike
-        </button>
-      </div>
-
       {/* Operator Dropdown */}
       <FilterDropdown
         label="Operator"
@@ -97,7 +58,7 @@ export function FilterBar({ filters, onFiltersChange, operators, connectors }: P
         onNone={() => onFiltersChange({ ...filters, amenities: [] })}
       />
 
-      <div className="flex items-center sm:ml-auto sm:border-l sm:border-border sm:pl-4">
+      <div className="flex items-center sm:ml-auto">
         <StatusLegend />
       </div>
     </div>

@@ -120,16 +120,6 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                   : `${station.connectorType || "Unknown"} (${station.powerRatingKW || 22} kW)`
               }
             />
-            <Row
-              k="Vehicles"
-              v={
-                station.supportedVehicles && station.supportedVehicles.length > 0
-                  ? station.supportedVehicles
-                      .map((v) => (v === "car" ? "Car" : "Bike / 2W"))
-                      .join(", ")
-                  : "Car"
-              }
-            />
             <Row k="Status" v={station.currentStatus} />
             <Row k="Source" v={station.source} />
             {station.address && <Row k="Address" v={station.address} fullWidth />}
