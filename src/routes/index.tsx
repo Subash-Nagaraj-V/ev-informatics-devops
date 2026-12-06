@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Bike, Car, MapPin, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Car, MapPin, Sparkles, Zap } from "lucide-react";
 import { TopNavbar } from "@/components/ev/TopNavbar";
 import { fetchStations } from "@/lib/api";
 
@@ -105,7 +105,7 @@ function LandingPage() {
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2">
             <ActionCard
               to="/map"
               icon={<MapPin className="h-6 w-6" />}
@@ -115,19 +115,10 @@ function LandingPage() {
             />
             <ActionCard
               to="/planner"
-              search={{ vehicle: "car" }}
               icon={<Car className="h-6 w-6" />}
               iconColorVar="var(--status-available)"
               title="EV Car Trip Planner"
               description="Plan a car road trip with range-aware charging stops, and download an offline PDF."
-            />
-            <ActionCard
-              to="/planner"
-              search={{ vehicle: "bike" }}
-              icon={<Bike className="h-6 w-6" />}
-              iconColorVar="oklch(0.78 0.16 60)"
-              title="EV Bike Trip Planner"
-              description="Plan a two-wheeler trip with range and speed assumptions suited to EV bikes & scooters."
             />
           </div>
         </div>
@@ -173,14 +164,12 @@ function LandingPage() {
 
 function ActionCard({
   to,
-  search,
   icon,
   iconColorVar,
   title,
   description,
 }: {
   to: string;
-  search?: Record<string, string>;
   icon: React.ReactNode;
   iconColorVar: string;
   title: string;
@@ -189,7 +178,6 @@ function ActionCard({
   return (
     <Link
       to={to}
-      search={search}
       className="card-hover group flex flex-col rounded-2xl border border-border bg-card p-6 shadow-lg shadow-black/20 transition-colors hover:border-[var(--icon-color)]"
       style={{ "--icon-color": iconColorVar } as React.CSSProperties}
     >

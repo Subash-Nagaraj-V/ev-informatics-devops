@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Bike, Car, Download, AlertTriangle, CheckCircle, ShieldAlert, Info } from "lucide-react";
+import { Car, Download, AlertTriangle, CheckCircle, ShieldAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 import { TopNavbar } from "@/components/ev/TopNavbar";
-import { TripPlannerForm, type TripPlan, type VehicleType } from "@/components/ev/TripPlannerForm";
+import { TripPlannerForm, type TripPlan } from "@/components/ev/TripPlannerForm";
 import { MapPlaceholder } from "@/components/ev/MapPlaceholder";
 import type { MapStop } from "@/components/ev/MapView";
 import { useQuery } from "@tanstack/react-query";
@@ -23,12 +23,10 @@ export const Route = createFileRoute("/planner")({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    vehicle: "car" | "bike";
     start?: string;
     dest?: string;
     range?: number;
   } => ({
-    vehicle: search.vehicle === "bike" ? "bike" : "car",
     start: typeof search.start === "string" ? search.start : undefined,
     dest: typeof search.dest === "string" ? search.dest : undefined,
     range:
@@ -58,14 +56,13 @@ export interface RouteLeg {
   distanceKm: number;
   safeRangeKm: number;
   fullRangeKm: number;
-  status: "fine" | "caution" | "severe" | "extreme";
+  status: "fine" | "caution" | "severe";
   overageKm: number;
 }
 
 interface PlanResult {
   start: string;
   destination: string;
-  vehicleType: VehicleType;
   rangeKm: number;
   safeRangeKm: number;
   distanceKm: number;
@@ -79,7 +76,7 @@ interface PlanResult {
   stopsNeeded: number;
   routeFullyCovered: boolean;
   legs: RouteLeg[];
-  overallSafety: "fine" | "caution" | "severe" | "extreme";
+  overallSafety: "fine" | "caution" | "severe";
 }
 
 const RANGE_SAFETY_FACTOR = 0.85;
@@ -124,8 +121,7 @@ function computeRouteLegs(
   chosenStops: RouteStation[],
   totalDistanceKm: number,
   rangeKm: number,
-  vehicleType: VehicleType,
-): { legs: RouteLeg[]; overallSafety: "fine" | "caution" | "severe" | "extreme" } {
+): { legs: RouteLeg[]; overallSafety: "fine" | "caution" | "severe" } {
   const safeRangeKm = Math.round(rangeKm * RANGE_SAFETY_FACTOR);
   const legs: RouteLeg[] = [];
 
@@ -135,28 +131,24 @@ function computeRouteLegs(
     { label: destLabel, alongKm: totalDistanceKm },
   ];
 
-  let overallSafety: "fine" | "caution" | "severe" | "extreme" = "fine";
+  let overallSafety: "fine" | "caution" | "severe" = "fine";
 
   for (let i = 0; i < waypoints.length - 1; i++) {
     const from = waypoints[i];
     const to = waypoints[i + 1];
     const dist = Math.max(0, to.alongKm - from.alongKm);
 
-    let status: "fine" | "caution" | "severe" | "extreme" = "fine";
+    let status: "fine" | "caution" | "severe" = "fine";
     let overageKm = 0;
 
-    if (vehicleType === "bike" && dist > safeRangeKm * 2) {
-      status = "extreme";
-      overageKm = Math.round(dist - safeRangeKm);
-      overallSafety = "extreme";
-    } else if (dist > rangeKm * 1.0) {
+    if (dist > rangeKm * 1.0) {
       status = "severe";
       overageKm = Math.round(dist - safeRangeKm);
-      if (overallSafety !== "extreme") overallSafety = "severe";
+      overallSafety = "severe";
     } else if (dist > safeRangeKm) {
       status = "caution";
       overageKm = Math.round(dist - safeRangeKm);
-      if (overallSafety !== "extreme" && overallSafety !== "severe") overallSafety = "caution";
+      if (overallSafety !== "severe") overallSafety = "caution";
     }
 
     legs.push({
@@ -174,8 +166,7 @@ function computeRouteLegs(
 }
 
 function PlannerPage() {
-  const { vehicle, start: searchStart, dest: searchDest, range: searchRange } = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
+  const { start: searchStart, dest: searchDest, range: searchRange } = Route.useSearch();
   const [result, setResult] = useState<PlanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -228,8 +219,7 @@ function PlannerPage() {
         handlePlan({
           start: startPlace,
           destination: destPlace,
-          rangeKm: searchRange ?? (vehicle === "bike" ? 100 : 300),
-          vehicleType: vehicle,
+          rangeKm: searchRange ?? 300,
         });
       } catch (e) {
         console.error("Auto-plan error:", e);
@@ -240,7 +230,7 @@ function PlannerPage() {
     return () => {
       cancelled = true;
     };
-  }, [searchStart, searchDest, vehicle, searchRange]);
+  }, [searchStart, searchDest, searchRange]);
 
   async function handlePlan(plan: TripPlan) {
     if (isPlanningRef.current) return;
@@ -273,7 +263,7 @@ function PlannerPage() {
           endLat: endCoords.lat,
           endLng: endCoords.lng,
           path: downsampleRoute(route.coordinates),
-          vehicleType: plan.vehicleType,
+          vehicleType: "car",
         });
 
         chosen = selectSpacedStops(nearby, plan.rangeKm, route.distanceKm, maxStopsToShow);
@@ -311,13 +301,11 @@ function PlannerPage() {
         chosen,
         route.distanceKm,
         plan.rangeKm,
-        plan.vehicleType,
       );
 
       setResult({
         start: plan.start.label,
         destination: plan.destination.label,
-        vehicleType: plan.vehicleType,
         rangeKm: plan.rangeKm,
         safeRangeKm: Math.round(plan.rangeKm * RANGE_SAFETY_FACTOR),
         distanceKm: route.distanceKm,
@@ -377,8 +365,6 @@ function PlannerPage() {
       <div className="relative flex flex-1 flex-col overflow-visible lg:flex-row lg:overflow-hidden">
         <div className="m-4 flex flex-col gap-4 lg:mr-0 lg:w-full lg:max-w-md lg:shrink-0 lg:overflow-y-auto">
           <TripPlannerForm
-            vehicleType={vehicle}
-            onVehicleTypeChange={(next: VehicleType) => navigate({ search: { vehicle: next } })}
             onPlan={handlePlan}
             loading={loading}
             initialStart={initialStart}
@@ -401,12 +387,8 @@ function PlannerPage() {
             <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-black/20">
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
-                  {result.vehicleType === "bike" ? (
-                    <Bike className="h-3.5 w-3.5" />
-                  ) : (
-                    <Car className="h-3.5 w-3.5" />
-                  )}
-                  {result.vehicleType === "bike" ? "Bike route" : "Car route"}
+                  <Car className="h-3.5 w-3.5" />
+                  EV Route
                 </div>
 
                 <span className="text-xs text-muted-foreground">
@@ -450,24 +432,6 @@ function PlannerPage() {
                     stay within full battery range ({result.rangeKm}km).
                   </span>
                 </div>
-              ) : result.overallSafety === "extreme" ? (
-                <div className="flex items-start gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs font-medium text-sky-200">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                  <span>
-                    This trip includes a genuinely unreachable stretch for a two/three-wheeler on
-                    public fast-charging. You will need a full charge before starting or an unlisted
-                    charging source to complete it.
-                  </span>
-                </div>
-              ) : result.vehicleType === "bike" ? (
-                <div className="flex items-start gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs font-medium text-sky-200">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                  <span>
-                    Limited public fast-charging for two/three-wheelers along this route — most
-                    riders charge at home overnight. If you&apos;re relying on public charging for
-                    this trip, plan ahead.
-                  </span>
-                </div>
               ) : (
                 <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
                   <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
@@ -484,35 +448,15 @@ function PlannerPage() {
                   Leg-by-Leg Safety Audit
                 </span>
                 {result.legs.map((leg, idx) => {
-                  const isBike = result.vehicleType === "bike";
                   let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
                   let labelText = "Safe Range OK";
-                  let extremeDesc: React.ReactNode = null;
 
                   if (leg.status === "caution") {
-                    badgeClass = isBike
-                      ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
-                      : "border-amber-500/30 bg-amber-500/10 text-amber-300";
+                    badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
                     labelText = `+${leg.overageKm} km over safe range`;
                   } else if (leg.status === "severe") {
-                    badgeClass = isBike
-                      ? "border-sky-500/30 bg-sky-500/10 text-sky-300"
-                      : "border-rose-500/30 bg-rose-500/10 text-rose-300";
-                    labelText = isBike
-                      ? `+${leg.overageKm} km beyond single charge`
-                      : `+${leg.overageKm} km OVER MAX RANGE!`;
-                  } else if (leg.status === "extreme") {
-                    badgeClass = "border-sky-500/50 bg-sky-500/20 text-sky-200";
-                    labelText = `+${leg.overageKm} km beyond single charge`;
-                    extremeDesc = (
-                      <div className="mt-2 text-[11px] leading-relaxed text-sky-200/80">
-                        This stretch has no charging option within reach — it&apos;s over{" "}
-                        {(leg.distanceKm / leg.safeRangeKm).toFixed(1)}x your bike&apos;s safe
-                        range. This leg isn&apos;t realistically completable via public charging;
-                        you&apos;d need a full charge before starting or an unlisted charging
-                        source.
-                      </div>
-                    );
+                    badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+                    labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
                   }
 
                   return (
@@ -535,7 +479,6 @@ function PlannerPage() {
                           {labelText}
                         </span>
                       </div>
-                      {extremeDesc}
                     </div>
                   );
                 })}
