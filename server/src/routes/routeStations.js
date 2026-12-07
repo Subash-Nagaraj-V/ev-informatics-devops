@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
 import { nearestPointOnRoute } from "../services/geo.js";
-import { formatStationResponse } from "./stations.js";
+import { formatStationResponse, isCarCapable } from "./stations.js";
 
 const router = Router();
 const DEFAULT_BUFFER_KM = 7;
@@ -15,10 +15,6 @@ router.post("/route-stations", (req, res) => {
     req.body.bufferKm || req.query.bufferKm
       ? Number(req.body.bufferKm || req.query.bufferKm)
       : DEFAULT_BUFFER_KM;
-  const vehicleType =
-    req.body.vehicleType || req.query.vehicleType
-      ? String(req.body.vehicleType || req.query.vehicleType)
-      : null;
 
   if ([startLat, startLng, endLat, endLng].some((v) => Number.isNaN(v))) {
     return res
@@ -41,13 +37,7 @@ router.post("/route-stations", (req, res) => {
   }
 
   const rawStations = db.prepare("SELECT * FROM stations").all();
-  let stations = rawStations.map(formatStationResponse);
-
-  if (vehicleType) {
-    stations = stations.filter(
-      (s) => s.supportedVehicles && s.supportedVehicles.includes(vehicleType),
-    );
-  }
+  const stations = rawStations.map(formatStationResponse).filter(isCarCapable);
 
   const nearby = stations
     .map((station) => {

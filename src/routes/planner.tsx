@@ -263,7 +263,6 @@ function PlannerPage() {
           endLat: endCoords.lat,
           endLng: endCoords.lng,
           path: downsampleRoute(route.coordinates),
-          vehicleType: "car",
         });
 
         chosen = selectSpacedStops(nearby, plan.rangeKm, route.distanceKm, maxStopsToShow);

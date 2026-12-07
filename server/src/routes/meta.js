@@ -1,29 +1,28 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
+import { formatStationResponse, isCarCapable } from "./stations.js";
 
 const router = Router();
 
 router.get("/meta", (req, res) => {
-  const operators = db
-    .prepare("SELECT DISTINCT operator FROM stations ORDER BY operator ASC")
+  const stations = db
+    .prepare("SELECT operator, connectors, supportedVehicles FROM stations")
     .all()
-    .map((r) => r.operator);
+    .map(formatStationResponse)
+    .filter(isCarCapable);
+  const operators = Array.from(new Set(stations.map((station) => station.operator))).sort();
 
-  const rows = db.prepare("SELECT connectors FROM stations").all();
   const connectorSet = new Set();
-  for (const r of rows) {
-    try {
-      const list = JSON.parse(r.connectors);
-      if (Array.isArray(list)) {
-        for (const c of list) {
-          if (c?.connectorType) connectorSet.add(c.connectorType);
-        }
+  for (const station of stations) {
+    if (Array.isArray(station.connectors)) {
+      for (const c of station.connectors) {
+        if (c?.connectorType) connectorSet.add(c.connectorType);
       }
-    } catch {}
+    }
   }
 
   const connectors = Array.from(connectorSet).sort();
-  const totalStations = db.prepare("SELECT COUNT(*) AS count FROM stations").get().count;
+  const totalStations = stations.length;
   res.json({ operators, connectors, totalStations });
 });
 

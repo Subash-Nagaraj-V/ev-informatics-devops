@@ -40,6 +40,10 @@ export function formatStationResponse(station) {
   };
 }
 
+export function isCarCapable(station) {
+  return Array.isArray(station.supportedVehicles) && station.supportedVehicles.includes("car");
+}
+
 function getStationOr404(req, res) {
   const station = db.prepare("SELECT * FROM stations WHERE id = ?").get(req.params.id);
   if (!station) {
@@ -58,7 +62,7 @@ function parseLatLng(body) {
 
 router.get("/stations", (req, res) => {
   const rawStations = db.prepare("SELECT * FROM stations ORDER BY id ASC").all();
-  res.json(rawStations.map(formatStationResponse));
+  res.json(rawStations.map(formatStationResponse).filter(isCarCapable));
 });
 
 router.get("/stations/:id", (req, res) => {
