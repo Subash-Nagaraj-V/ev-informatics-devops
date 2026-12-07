@@ -98,7 +98,6 @@ export interface FetchRouteStationsOptions {
    * actual road instead of a straight line between the two endpoints. */
   path?: [number, number][];
   bufferKm?: number;
-  vehicleType?: "car" | "bike";
 }
 
 export function fetchRouteStations(params: FetchRouteStationsOptions): Promise<RouteStation[]> {
