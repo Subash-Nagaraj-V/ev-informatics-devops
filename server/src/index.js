@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import "./db/index.js";
+import { db } from "./db/index.js";
 import { seedDatabase } from "./db/seed.js";
 import stationsRouter from "./routes/stations.js";
 import predictRouter from "./routes/predict.js";
@@ -19,6 +19,16 @@ app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.get("/api/ready", (req, res) => {
+  try {
+    db.prepare("SELECT 1").get();
+    const { count } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
+    if (count === 0) return res.status(503).json({ status: "not-seeded" });
+    return res.json({ status: "ready" });
+  } catch {
+    return res.status(503).json({ status: "not-ready" });
+  }
+});
 app.use("/api", stationsRouter);
 app.use("/api", predictRouter);
 app.use("/api", routeStationsRouter);
@@ -30,7 +40,37 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, () => {
+let simulatorTask = null;
+let shuttingDown = false;
+const server = app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
-  startSimulator();
+  simulatorTask = startSimulator();
 });
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  console.log(`Received ${signal}, shutting down...`);
+  const safetyTimer = setTimeout(() => {
+    console.error("Forced shutdown");
+    process.exit(1);
+  }, 10_000);
+  safetyTimer.unref();
+
+  try {
+    simulatorTask?.stop();
+  } catch {}
+
+  server.closeIdleConnections?.();
+  server.close(() => {
+    try {
+      db.close();
+    } catch {}
+    console.log("Shutdown complete");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
