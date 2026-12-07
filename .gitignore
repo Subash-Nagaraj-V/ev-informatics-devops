@@ -37,4 +37,5 @@ chrome_temp/
 screenshot_*.png
 report*.json
 .env
+.env.example
 data/
