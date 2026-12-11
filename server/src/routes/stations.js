@@ -13,17 +13,10 @@ const router = Router();
 export function formatStationResponse(station) {
   if (!station) return null;
   let connectors = [];
-  let supportedVehicles = ["car"];
   let amenityTags = [];
   try {
     connectors =
       typeof station.connectors === "string" ? JSON.parse(station.connectors) : station.connectors;
-  } catch {}
-  try {
-    supportedVehicles =
-      typeof station.supportedVehicles === "string"
-        ? JSON.parse(station.supportedVehicles)
-        : station.supportedVehicles;
   } catch {}
   try {
     amenityTags =
@@ -35,13 +28,8 @@ export function formatStationResponse(station) {
   return {
     ...station,
     connectors: connectors || [],
-    supportedVehicles: supportedVehicles || ["car"],
     amenityTags: amenityTags || [],
   };
-}
-
-export function isCarCapable(station) {
-  return Array.isArray(station.supportedVehicles) && station.supportedVehicles.includes("car");
 }
 
 function getStationOr404(req, res) {
@@ -62,7 +50,7 @@ function parseLatLng(body) {
 
 router.get("/stations", (req, res) => {
   const rawStations = db.prepare("SELECT * FROM stations ORDER BY id ASC").all();
-  res.json(rawStations.map(formatStationResponse).filter(isCarCapable));
+  res.json(rawStations.map(formatStationResponse));
 });
 
 router.get("/stations/:id", (req, res) => {

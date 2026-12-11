@@ -1,15 +1,14 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
-import { formatStationResponse, isCarCapable } from "./stations.js";
+import { formatStationResponse } from "./stations.js";
 
 const router = Router();
 
 router.get("/meta", (req, res) => {
   const stations = db
-    .prepare("SELECT operator, connectors, supportedVehicles FROM stations")
+    .prepare("SELECT operator, connectors FROM stations")
     .all()
-    .map(formatStationResponse)
-    .filter(isCarCapable);
+    .map(formatStationResponse);
   const operators = Array.from(new Set(stations.map((station) => station.operator))).sort();
 
   const connectorSet = new Set();

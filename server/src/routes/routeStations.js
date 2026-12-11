@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
 import { nearestPointOnRoute } from "../services/geo.js";
-import { formatStationResponse, isCarCapable } from "./stations.js";
+import { formatStationResponse } from "./stations.js";
 
 const router = Router();
 const DEFAULT_BUFFER_KM = 7;
@@ -37,7 +37,7 @@ router.post("/route-stations", (req, res) => {
   }
 
   const rawStations = db.prepare("SELECT * FROM stations").all();
-  const stations = rawStations.map(formatStationResponse).filter(isCarCapable);
+  const stations = rawStations.map(formatStationResponse);
 
   const nearby = stations
     .map((station) => {

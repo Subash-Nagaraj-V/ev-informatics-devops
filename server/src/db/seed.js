@@ -67,9 +67,9 @@ export async function seedDatabase() {
 
   const insertStation = db.prepare(`
     INSERT INTO stations
-      (id, name, operator, lat, lng, connectors, supportedVehicles, amenityTags, currentStatus, source, lastUpdated, reportExpiresAt, address)
+      (id, name, operator, lat, lng, connectors, amenityTags, currentStatus, source, lastUpdated, reportExpiresAt, address)
     VALUES
-      (@id, @name, @operator, @lat, @lng, @connectors, @supportedVehicles, @amenityTags, @currentStatus, 'simulated', @lastUpdated, NULL, @address)
+      (@id, @name, @operator, @lat, @lng, @connectors, @amenityTags, @currentStatus, 'simulated', @lastUpdated, NULL, @address)
   `);
 
   const insertAll = db.transaction((rows) => {
@@ -85,7 +85,6 @@ export async function seedDatabase() {
         lat: station.lat,
         lng: station.lng,
         connectors: JSON.stringify(station.connectors || []),
-        supportedVehicles: JSON.stringify(station.supportedVehicles || ["car"]),
         amenityTags: JSON.stringify(station.amenityTags || []),
         currentStatus,
         lastUpdated: now.toISOString(),
