@@ -9,6 +9,7 @@ import routeStationsRouter from "./routes/routeStations.js";
 import metaRouter from "./routes/meta.js";
 import geocodeRouter from "./routes/geocode.js";
 import { startSimulator } from "./services/simulator.js";
+import { startRetention } from "./services/retention.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -51,6 +52,7 @@ app.use((err, req, res, next) => {
 });
 
 let simulatorTask = null;
+let retentionTask = null;
 let shuttingDown = false;
 const simulatorEnabled = !["false", "0"].includes(
   (process.env.ENABLE_SIMULATOR ?? "").trim().toLowerCase(),
@@ -59,6 +61,7 @@ const server = app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
   if (simulatorEnabled) {
     simulatorTask = startSimulator();
+    retentionTask = startRetention();
   } else {
     console.log("Simulator disabled via ENABLE_SIMULATOR");
   }
@@ -77,6 +80,10 @@ function shutdown(signal) {
 
   try {
     simulatorTask?.stop();
+  } catch {}
+
+  try {
+    retentionTask?.stop();
   } catch {}
 
   server.closeIdleConnections?.();
