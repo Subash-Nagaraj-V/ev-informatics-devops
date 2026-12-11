@@ -15,7 +15,17 @@ const PORT = process.env.PORT || 5000;
 await seedDatabase();
 
 const app = express();
-app.use(cors());
+const corsOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+const corsOpen = corsOrigins.length === 0 || corsOrigins.includes("*");
+if (corsOpen) {
+  app.use(cors());
+} else {
+  app.use(cors({ origin: corsOrigins }));
+  console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
+}
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
