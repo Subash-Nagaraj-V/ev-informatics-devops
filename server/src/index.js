@@ -2,7 +2,6 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { db } from "./db/index.js";
-import { seedDatabase } from "./db/seed.js";
 import stationsRouter from "./routes/stations.js";
 import predictRouter from "./routes/predict.js";
 import routeStationsRouter from "./routes/routeStations.js";
@@ -13,7 +12,10 @@ import { startRetention } from "./services/retention.js";
 
 const PORT = process.env.PORT || 5000;
 
-await seedDatabase();
+const { count: stationCount } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
+if (stationCount === 0) {
+  console.log("No stations in the database. Run `npm run seed` first.");
+}
 
 const app = express();
 const corsOrigins = (process.env.CORS_ORIGIN || "")
