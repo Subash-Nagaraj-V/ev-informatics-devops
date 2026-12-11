@@ -1,24 +1,47 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import "./db/index.js";
-import { seedDatabase } from "./db/seed.js";
+import { db } from "./db/index.js";
 import stationsRouter from "./routes/stations.js";
 import predictRouter from "./routes/predict.js";
 import routeStationsRouter from "./routes/routeStations.js";
 import metaRouter from "./routes/meta.js";
 import geocodeRouter from "./routes/geocode.js";
 import { startSimulator } from "./services/simulator.js";
+import { startRetention } from "./services/retention.js";
 
 const PORT = process.env.PORT || 5000;
 
-await seedDatabase();
+const { count: stationCount } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
+if (stationCount === 0) {
+  console.log("No stations in the database. Run `npm run seed` first.");
+}
 
 const app = express();
-app.use(cors());
+const corsOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+const corsOpen = corsOrigins.length === 0 || corsOrigins.includes("*");
+if (corsOpen) {
+  app.use(cors());
+} else {
+  app.use(cors({ origin: corsOrigins }));
+  console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
+}
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.get("/api/ready", (req, res) => {
+  try {
+    db.prepare("SELECT 1").get();
+    const { count } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
+    if (count === 0) return res.status(503).json({ status: "not-seeded" });
+    return res.json({ status: "ready" });
+  } catch {
+    return res.status(503).json({ status: "not-ready" });
+  }
+});
 app.use("/api", stationsRouter);
 app.use("/api", predictRouter);
 app.use("/api", routeStationsRouter);
@@ -30,7 +53,50 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, () => {
+let simulatorTask = null;
+let retentionTask = null;
+let shuttingDown = false;
+const simulatorEnabled = !["false", "0"].includes(
+  (process.env.ENABLE_SIMULATOR ?? "").trim().toLowerCase(),
+);
+const server = app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
-  startSimulator();
+  if (simulatorEnabled) {
+    simulatorTask = startSimulator();
+    retentionTask = startRetention();
+  } else {
+    console.log("Simulator disabled via ENABLE_SIMULATOR");
+  }
 });
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  console.log(`Received ${signal}, shutting down...`);
+  const safetyTimer = setTimeout(() => {
+    console.error("Forced shutdown");
+    process.exit(1);
+  }, 10_000);
+  safetyTimer.unref();
+
+  try {
+    simulatorTask?.stop();
+  } catch {}
+
+  try {
+    retentionTask?.stop();
+  } catch {}
+
+  server.closeIdleConnections?.();
+  server.close(() => {
+    try {
+      db.close();
+    } catch {}
+    console.log("Shutdown complete");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

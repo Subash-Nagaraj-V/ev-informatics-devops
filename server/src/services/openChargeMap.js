@@ -194,6 +194,30 @@ function normalizePoi(poi, rejectedLog) {
   };
 }
 
+// Drops fields that can identify people (contributor usernames, photos, contact
+// emails and phone numbers) and free-text comments. The pipeline never reads them,
+// and stripping them keeps the committed cache free of personal data.
+export function sanitizeRawRecord(poi) {
+  const out = { ...poi };
+  for (const key of ["UserComments", "MediaItems", "GeneralComments"]) delete out[key];
+  if (out.AddressInfo) {
+    out.AddressInfo = { ...out.AddressInfo };
+    for (const key of ["ContactEmail", "ContactTelephone1", "ContactTelephone2", "AccessComments"]) delete out.AddressInfo[key];
+  }
+  if (out.OperatorInfo) {
+    out.OperatorInfo = { ...out.OperatorInfo };
+    for (const key of ["ContactEmail", "PhonePrimaryContact", "PhoneSecondaryContact", "Comments"]) delete out.OperatorInfo[key];
+  }
+  if (Array.isArray(out.Connections)) {
+    out.Connections = out.Connections.map((conn) => {
+      const c = { ...conn };
+      delete c.Comments;
+      return c;
+    });
+  }
+  return out;
+}
+
 export function processRawPois(rawPois) {
   const rejectedLog = [];
   const validPois = [];
@@ -277,6 +301,12 @@ export function processRawPois(rawPois) {
 export async function fetchIndiaStations() {
   const apiKey = process.env.OCM_API_KEY;
   if (!apiKey) {
+    if (fs.existsSync(RAW_CACHE_PATH)) {
+      console.log("OCM_API_KEY not set, using cached station data.");
+      const rawRecords = JSON.parse(fs.readFileSync(RAW_CACHE_PATH, "utf-8"));
+      const { stations } = processRawPois(rawRecords);
+      return stations;
+    }
     throw new Error("OCM_API_KEY is not set. Add it to server/.env");
   }
 
@@ -338,7 +368,7 @@ export async function fetchIndiaStations() {
       pageNum++;
     }
 
-    fs.writeFileSync(RAW_CACHE_PATH, JSON.stringify(rawRecords));
+    fs.writeFileSync(RAW_CACHE_PATH, JSON.stringify(rawRecords.map(sanitizeRawRecord)));
     console.log(`Cached ${rawRecords.length} RAW records to disk.`);
     const { stations } = processRawPois(rawRecords);
     return stations;

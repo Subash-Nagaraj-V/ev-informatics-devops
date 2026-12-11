@@ -5,9 +5,18 @@ import { weightedRandomStatus } from "../services/statusPatterns.js";
 import { fetchIndiaStations } from "../services/openChargeMap.js";
 import { computeAmenityTagsForStations } from "../services/overpass.js";
 
-const HISTORY_DAYS = 28;
+const DEFAULT_HISTORY_DAYS = 28;
 
-function seedHistoryForStation(stationId, now) {
+function resolveHistoryDays() {
+  const raw = process.env.HISTORY_DAYS;
+  if (raw === undefined || raw.trim() === "") return DEFAULT_HISTORY_DAYS;
+  const parsed = Number(raw);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 365) return parsed;
+  console.warn(`Invalid HISTORY_DAYS="${raw}" (use a whole number from 1 to 365), using default ${DEFAULT_HISTORY_DAYS}`);
+  return DEFAULT_HISTORY_DAYS;
+}
+
+function seedHistoryForStation(stationId, now, historyDays) {
   const insertEvent = db.prepare(`
     INSERT INTO status_events (stationId, status, timestamp, dayOfWeek, hourOfDay)
     VALUES (@stationId, @status, @timestamp, @dayOfWeek, @hourOfDay)
@@ -16,7 +25,7 @@ function seedHistoryForStation(stationId, now) {
   let lastStatus = "Available";
 
   const events = [];
-  for (let daysAgo = HISTORY_DAYS - 1; daysAgo >= 0; daysAgo--) {
+  for (let daysAgo = historyDays - 1; daysAgo >= 0; daysAgo--) {
     for (let hour = 0; hour < 24; hour++) {
       const timestamp = new Date(now);
       timestamp.setDate(timestamp.getDate() - daysAgo);
@@ -41,6 +50,7 @@ function seedHistoryForStation(stationId, now) {
 }
 
 export async function seedDatabase() {
+  const historyDays = resolveHistoryDays();
   const { count } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
   if (count > 0) {
     console.log(`Database already has ${count} stations — skipping seed.`);
@@ -65,7 +75,7 @@ export async function seedDatabase() {
   const insertAll = db.transaction((rows) => {
     for (const station of rows) {
       const id = `OCM${station.externalId}`;
-      const { lastStatus } = seedHistoryForStation(id, now);
+      const { lastStatus } = seedHistoryForStation(id, now, historyDays);
       const currentStatus = station.isOperational ? lastStatus : "Offline";
 
       insertStation.run({
@@ -85,8 +95,13 @@ export async function seedDatabase() {
   });
 
   insertAll(stations);
+  try {
+    db.pragma("wal_checkpoint(TRUNCATE)");
+  } catch (err) {
+    console.error("WAL checkpoint failed:", err);
+  }
   console.log(
-    `Seeded ${stations.length} real charging stations (Open Charge Map) with ${HISTORY_DAYS} days of simulated history each.`,
+    `Seeded ${stations.length} real charging stations (Open Charge Map) with ${historyDays} days of simulated history each.`,
   );
 }
 
