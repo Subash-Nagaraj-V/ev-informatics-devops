@@ -13,12 +13,23 @@ const DB_PATH = path.join(DATA_DIR, "data.db");
 export const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 
-// Migration check: if table exists with old single connector column, drop it so it reseeds with new schema.
 const tableInfo = db.prepare("PRAGMA table_info(stations)").all();
-if (tableInfo.length > 0 && tableInfo.some((col) => col.name === "connectorType")) {
-  console.log("Migrating database: dropping old stations schema...");
-  db.exec("DROP TABLE stations");
-  db.exec("DROP TABLE IF EXISTS status_events");
+const hasOldSchema =
+  tableInfo.length > 0 &&
+  tableInfo.some((col) => col.name === "connectorType" || col.name === "supportedVehicles");
+if (hasOldSchema) {
+  if (process.env.ALLOW_SCHEMA_RESET === "true") {
+    console.warn("ALLOW_SCHEMA_RESET=true: dropping the old stations and status_events tables. Run `npm run seed` afterwards.");
+    db.exec("DROP TABLE IF EXISTS stations");
+    db.exec("DROP TABLE IF EXISTS status_events");
+  } else {
+    console.error(
+      `The database at ${DB_PATH} uses an old schema and cannot be used as it is.\n` +
+        "Refusing to start so no data is dropped by accident.\n" +
+        "To rebuild it: delete that data.db file (or start with ALLOW_SCHEMA_RESET=true to drop the stations and status_events tables), then run `npm run seed`.",
+    );
+    process.exit(1);
+  }
 }
 
 db.exec(`
@@ -29,7 +40,6 @@ db.exec(`
     lat REAL NOT NULL,
     lng REAL NOT NULL,
     connectors TEXT NOT NULL,
-    supportedVehicles TEXT NOT NULL,
     amenityTags TEXT NOT NULL DEFAULT '[]',
     currentStatus TEXT NOT NULL DEFAULT 'Available',
     source TEXT NOT NULL DEFAULT 'simulated',

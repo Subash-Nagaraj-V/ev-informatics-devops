@@ -230,6 +230,7 @@ export function processRawPois(rawPois) {
   fs.writeFileSync(REJECTED_COORDS_PATH, JSON.stringify(rejectedLog, null, 2));
 
   const autoMergedCount = { val: 0 };
+  let bikeOnlyExcluded = 0;
   const reviewLog = [];
   const mergedIds = new Set();
   const finalStations = [];
@@ -271,7 +272,10 @@ export function processRawPois(rawPois) {
       }
     }
 
-    base.supportedVehicles = getStationVehicleTypes(base.connectors);
+    if (!getStationVehicleTypes(base.connectors).includes("car")) {
+      bikeOnlyExcluded++;
+      continue;
+    }
     finalStations.push(base);
   }
 
@@ -283,6 +287,7 @@ export function processRawPois(rawPois) {
   console.log(`- Rejected coordinates: ${rejectedLog.length}`);
   console.log(`- Auto-merged stations (similarity >= 0.75): ${autoMergedCount.val}`);
   console.log(`- Flagged for review (similarity 0.65–0.75): ${reviewLog.length}`);
+  console.log(`- Excluded bike-only stations: ${bikeOnlyExcluded}`);
   console.log(`- Final seeded station count: ${finalStations.length}`);
 
   return {

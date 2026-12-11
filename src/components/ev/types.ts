@@ -23,7 +23,6 @@ export interface Station {
   lat: number;
   lng: number;
   connectors: ConnectorInfo[];
-  supportedVehicles: string[];
   amenityTags: string[];
   currentStatus: StationStatus;
   source: StationSource;

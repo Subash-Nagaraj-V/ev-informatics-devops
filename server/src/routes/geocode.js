@@ -1,9 +1,15 @@
 import { Router } from "express";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import { geocodePlace } from "../services/geocode.js";
 
 const router = Router();
+const geocodeLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  message: "Too many search requests. Please wait a minute and try again.",
+});
 
-router.get("/geocode", async (req, res) => {
+router.get("/geocode", geocodeLimiter, async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
   if (q.length < 2) {
     res.json([]);
