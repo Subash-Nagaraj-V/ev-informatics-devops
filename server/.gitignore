@@ -7,9 +7,7 @@ data.db-wal
 data.db-shm
 src/db/ocm-cache.json
 
-# Generated station caches. Decided deliberately in a later step.
-src/db/ocm-raw-cache.json
-src/db/overpass-cache.json
+# Generated on every seed run, not needed in git. (ocm-raw-cache.json and overpass-cache.json are committed on purpose so a fresh clone can seed without an API key.)
 src/db/rejected-coordinates.json
 src/db/review-near-matches.json
 data/

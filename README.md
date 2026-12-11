@@ -66,6 +66,15 @@ running each image individually).
   If it's unreachable, the planner falls back to a straight-line distance
   estimate so it still works offline.
 
+## Data sources and attribution
+
+- Station data: Data from [Open Charge Map](https://openchargemap.org). Contributor data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project merges near-duplicate records and drops invalid coordinates.
+- The committed `server/src/db/ocm-raw-cache.json` is a snapshot taken in December 2026, so a fresh clone can run `npm run seed` without an API key. With `OCM_API_KEY` set, the seed fetches fresh data and refreshes the cache.
+- The Open Charge Map query returns at most 2,000 records, so this is a subset of India's stations (about 1,900 after merging near-duplicates).
+- Some records come from third-party data providers whose licence may differ from CC BY 4.0; check the provider of a record before any commercial reuse.
+- Amenity tags come from OpenStreetMap data via the Overpass API (cached in `server/src/db/overpass-cache.json`), © OpenStreetMap contributors, ODbL.
+- Live status and status history are simulated, not real-time data.
+
 ## Notes
 
 - `server/data.db` is gitignored — delete it (and `server/src/db/ocm-cache.json`

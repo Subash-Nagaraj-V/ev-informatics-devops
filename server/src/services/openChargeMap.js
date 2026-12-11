@@ -277,6 +277,12 @@ export function processRawPois(rawPois) {
 export async function fetchIndiaStations() {
   const apiKey = process.env.OCM_API_KEY;
   if (!apiKey) {
+    if (fs.existsSync(RAW_CACHE_PATH)) {
+      console.log("OCM_API_KEY not set, using cached station data.");
+      const rawRecords = JSON.parse(fs.readFileSync(RAW_CACHE_PATH, "utf-8"));
+      const { stations } = processRawPois(rawRecords);
+      return stations;
+    }
     throw new Error("OCM_API_KEY is not set. Add it to server/.env");
   }
 
