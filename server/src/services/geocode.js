@@ -3,12 +3,19 @@ const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 // application — browsers refuse to let client-side JS set this header at
 // all, which is exactly why this call lives on the server instead of being
 // made directly from the Trip Planner's UI.
-const USER_AGENT = "ev-informatics-india/1.0 (student project; contact: caliscore11@gmail.com)";
+const CONTACT_EMAIL = (process.env.NOMINATIM_CONTACT_EMAIL || "").trim();
+const USER_AGENT = CONTACT_EMAIL
+  ? `ev-informatics-india/1.0 (student project; contact: ${CONTACT_EMAIL})`
+  : "ev-informatics-india/1.0 (student project)";
+if (!CONTACT_EMAIL) {
+  console.warn("NOMINATIM_CONTACT_EMAIL is not set. Set it so Nominatim can reach you if your usage causes problems.");
+}
 
 // Nominatim's policy caps public usage at ~1 request/second and asks
 // callers to cache results rather than re-request the same query.
 const MIN_REQUEST_INTERVAL_MS = 1100;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 500;
 
 const cache = new Map();
 let lastRequestAt = 0;
@@ -609,6 +616,7 @@ export async function geocodePlace(query) {
     if (results.length >= RESULTS_LIMIT) break;
   }
 
+  if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value);
   cache.set(key, { results, expiresAt: Date.now() + CACHE_TTL_MS });
   return results;
 }
