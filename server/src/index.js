@@ -52,9 +52,16 @@ app.use((err, req, res, next) => {
 
 let simulatorTask = null;
 let shuttingDown = false;
+const simulatorEnabled = !["false", "0"].includes(
+  (process.env.ENABLE_SIMULATOR ?? "").trim().toLowerCase(),
+);
 const server = app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
-  simulatorTask = startSimulator();
+  if (simulatorEnabled) {
+    simulatorTask = startSimulator();
+  } else {
+    console.log("Simulator disabled via ENABLE_SIMULATOR");
+  }
 });
 
 function shutdown(signal) {
