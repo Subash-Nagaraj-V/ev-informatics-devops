@@ -30,17 +30,20 @@ function waitForExit(proc) {
 }
 
 async function startServer({ dataDir, port, env = {} }) {
+  const serverEnv = {
+    ...process.env,
+    ...env,
+    DATA_DIR: dataDir,
+    PORT: String(port),
+    ENABLE_SIMULATOR: "false",
+    OCM_API_KEY: "",
+    CORS_ORIGIN: "",
+  };
+  if (env.TRUST_PROXY === null) delete serverEnv.TRUST_PROXY;
+
   const proc = spawn(process.execPath, ["src/index.js"], {
     cwd: SERVER_DIR,
-    env: {
-      ...process.env,
-      ...env,
-      DATA_DIR: dataDir,
-      PORT: String(port),
-      ENABLE_SIMULATOR: "false",
-      OCM_API_KEY: "",
-      CORS_ORIGIN: "",
-    },
+    env: serverEnv,
     stdio: ["ignore", "pipe", "pipe"],
   });
   childProcesses.push(proc);
@@ -169,6 +172,15 @@ test("GET /api/health returns ok", async () => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
+test("GET /metrics exposes Prometheus and default process metrics", async () => {
+  const response = await fetch(`${baseUrl}/metrics`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/plain\b/);
+  const metrics = await response.text();
+  assert.ok(metrics.includes("http_request_duration_seconds"));
+  assert.ok(metrics.includes("process_cpu_user_seconds_total"));
+});
+
 test("GET /api/ready reports the seeded database ready", async () => {
   const response = await fetch(`${baseUrl}/api/ready`);
   assert.equal(response.status, 200);
@@ -247,6 +259,39 @@ test("empty database is not ready and returns no stations", async () => {
   const stationsResponse = await fetch(`${emptyBaseUrl}/api/stations`);
   assert.equal(stationsResponse.status, 200);
   assert.deepEqual(await stationsResponse.json(), []);
+});
+
+test("TRUST_PROXY=1 rate limits forwarded clients independently", async () => {
+  const dataDir = makeTempDir();
+  const port = randomPort();
+  const server = await startServer({ dataDir, port, env: { TRUST_PROXY: "1" } });
+  const serverUrl = `http://127.0.0.1:${port}/api/geocode?q=a`;
+
+  for (let client = 1; client <= 35; client += 1) {
+    const response = await fetch(serverUrl, {
+      headers: { "X-Forwarded-For": `10.0.0.${client}` },
+    });
+    assert.notEqual(response.status, 429, `forwarded client ${client} should not be rate limited`);
+    await response.text();
+  }
+});
+
+test("without TRUST_PROXY, forwarded clients share the rate limit", async () => {
+  const dataDir = makeTempDir();
+  const port = randomPort();
+  const server = await startServer({ dataDir, port, env: { TRUST_PROXY: null } });
+  const serverUrl = `http://127.0.0.1:${port}/api/geocode?q=a`;
+  let wasRateLimited = false;
+
+  for (let client = 1; client <= 35; client += 1) {
+    const response = await fetch(serverUrl, {
+      headers: { "X-Forwarded-For": `10.0.0.${client}` },
+    });
+    if (response.status === 429) wasRateLimited = true;
+    await response.text();
+  }
+
+  assert.ok(wasRateLimited, "requests should be rate limited using the shared direct-client IP");
 });
 
 test("old-schema database prevents server startup", async () => {
