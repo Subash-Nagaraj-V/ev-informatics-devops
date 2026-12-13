@@ -40,7 +40,7 @@ function LandingPage() {
         <div className="mx-auto max-w-3xl text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-wide text-primary">
             <Sparkles className="h-3.5 w-3.5" />
-            Live network · Real station data
+            Real station data · Simulated live status
           </div>
 
           <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
@@ -51,7 +51,7 @@ function LandingPage() {
           <p className="mx-auto mt-5 max-w-xl font-sans text-base text-muted-foreground sm:text-lg">
             Live map and range-aware trip planning across{" "}
             {stationCount > 0 ? stationCount.toLocaleString() : "1,846"} real EV charging stations —
-            sourced from Open Charge Map, with live status and crowdsourced reports.
+            sourced from Open Charge Map, with simulated live status and crowdsourced reports.
           </p>
 
           <ul className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -111,7 +111,7 @@ function LandingPage() {
               icon={<MapPin className="h-6 w-6" />}
               iconColorVar="var(--primary)"
               title="Live Map"
-              description="Browse every real charging station across India with live status, search, and filters."
+              description="Browse every real charging station across India with simulated live status, search, and filters."
             />
             <ActionCard
               to="/planner"
@@ -148,7 +148,7 @@ function LandingPage() {
               Key benefits
             </h4>
             <ul className="mt-3 space-y-1.5 font-sans text-sm text-foreground">
-              <li>Live status &amp; crowdsourced reports</li>
+              <li>Simulated status &amp; crowdsourced reports</li>
               <li>Real driving directions (OSRM)</li>
               <li>Offline journey PDF export</li>
             </ul>

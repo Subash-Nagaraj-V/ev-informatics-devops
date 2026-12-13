@@ -2,8 +2,9 @@
 
 A charging station map, live status simulator, wait-time predictor, and
 range-aware trip planner covering real charging stations across India.
-Runs locally on SQLite — the only external dependency is a free Open Charge
-Map API key (no card, no cost) used to pull in real station data.
+Runs locally on SQLite and can seed from the committed Open Charge Map cache
+without an API key. An optional free API key (no card, no cost) refreshes
+station data.
 
 - `/server` — Node.js + Express API, backed by a single local SQLite file
   (`server/data.db`, created automatically).
@@ -11,35 +12,31 @@ Map API key (no card, no cost) used to pull in real station data.
 
 ## Running it
 
-**One-time setup:** get a free API key at
-https://openchargemap.org/site/loginprovider, then put it in `server/.env`:
-
-```
-OCM_API_KEY=your_key_here
-PORT=5000
-```
-
-(`server/.env.example` shows the format.)
-
-Then, two terminals, two commands:
+**First-time server setup:** seed from the committed cache (no API key needed):
 
 ```bash
-cd server
+cd server && npm install && npm run seed
+```
+
+Then start the server:
+
+```bash
+npm start
+```
+
+The backend listens on **http://localhost:5000**. The seed includes 1,889
+real public charging stations from Open Charge Map (real names, operators,
+connectors, addresses) plus 4 weeks of synthetic status history per station.
+To refresh station data, optionally set `OCM_API_KEY` in `server/.env`; get a
+free key at https://openchargemap.org/site/loginprovider. The frontend dev
+server prints its own URL (typically **http://localhost:8080**).
+
+In a second terminal, start the frontend:
+
+```bash
 npm install
 npm run dev
 ```
-
-```bash
-npm install
-npm run dev
-```
-
-The backend listens on **http://localhost:5000** and seeds itself on first
-run — it fetches every real public charging station Open Charge Map has for
-India (currently ~1,900; real names, operators, connectors, addresses) plus
-4 weeks of synthetic status history per station — no separate seed step
-required. The frontend dev server prints its own URL (typically
-**http://localhost:8080**).
 
 That's it — open the frontend URL, the live map, trip planner, status
 reporting, and wait-time predictions all work out of the box.
@@ -70,16 +67,35 @@ running each image individually).
 
 - Station data: Data from [Open Charge Map](https://openchargemap.org). Contributor data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project merges near-duplicate records and drops invalid coordinates.
 - The committed `server/src/db/ocm-raw-cache.json` is a snapshot taken in December 2026, so a fresh clone can run `npm run seed` without an API key. With `OCM_API_KEY` set, the seed fetches fresh data and refreshes the cache.
-- The Open Charge Map query returns at most 2,000 records, so this is a subset of India's stations (about 1,900 after merging near-duplicates).
+- The Open Charge Map query returns at most 2,000 records, so this is a subset of India's stations (1,889 after merging near-duplicates).
 - Some records come from third-party data providers whose licence may differ from CC BY 4.0; check the provider of a record before any commercial reuse.
 - Amenity tags come from OpenStreetMap data via the Overpass API (cached in `server/src/db/overpass-cache.json`), © OpenStreetMap contributors, ODbL.
 - Live status and status history are simulated, not real-time data.
 
+## Environment variables (server)
+
+| Name | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `5000` | Port the server listens on. |
+| `DATA_DIR` | `server/src/db` | Directory for database and cached data. |
+| `CORS_ORIGIN` | Unset (open) | Comma-separated list of origins to restrict CORS access. |
+| `ENABLE_SIMULATOR` | `true` | Set to `false` or `0` to disable the simulator and retention job. |
+| `EVENT_RETENTION_DAYS` | `28` | Days to retain status events. |
+| `HISTORY_DAYS` | `28` | Seed history length in days (1–365); seed only. |
+| `OCM_API_KEY` | Optional | Without it, the seed uses the committed cache. |
+| `NOMINATIM_CONTACT_EMAIL` | Unset | Set this to your email address for Nominatim requests. |
+| `ALLOW_SCHEMA_RESET` | Unset | Set to `true` to drop `stations` and `status_events` when the schema is old; use with care. |
+
+## API
+
+`/api/geocode` is limited to 30 requests per minute per IP; `/api/health` and `/api/ready` are the liveness and readiness probes.
+
 ## Notes
 
-- `server/data.db` is gitignored — delete it (and `server/src/db/ocm-cache.json`
-  if you want a fully fresh pull) and restart the server to reseed.
+- `server/data.db` is gitignored. To rebuild it from the committed cache,
+  delete it and run `npm run seed` from `server/`. For a fresh Open Charge Map
+  pull, set `OCM_API_KEY` before running the seed.
 - If Open Charge Map is unreachable during a reseed, the server falls back to
-  the cached data from the last successful fetch (`server/src/db/ocm-cache.json`).
+  the cached data from the last successful fetch (`server/src/db/ocm-raw-cache.json`).
 - Override the backend URL the frontend talks to with a `VITE_API_BASE` env
   var (defaults to `http://localhost:5000`).
