@@ -1,50 +1,50 @@
 # Running this project with Docker
 
-This repo is two independent services, each with its own image:
+This repo runs three Compose services:
 
-- **`server/`** — Express + SQLite API (real India charging-station data,
+- **`seed`** — one-shot SQLite initializer using the committed station and
+  amenity caches.
+- **`backend`** — Express + SQLite API (real India charging-station data,
   the live-status simulator, crowdsourced reports).
-- **root (`/`)** — the TanStack Start frontend, server-rendered by a small
+- **`frontend`** — the TanStack Start frontend, server-rendered by a small
   Node process (Nitro's `node-server` build — see `vite.config.ts`).
 
 They don't talk to each other inside Docker's network — the **browser**
 calls the backend directly at its published port (`src/lib/api.ts`'s
 `API_BASE`, default `http://localhost:5000`). So this is "two sibling
-containers on one host," not a service mesh — the simplest topology that's
-actually correct here, and a reasonable base if you later want to explore a
-reverse proxy, an internal Docker network, or moving this to Kubernetes.
+application containers plus a seed job on one host," not a service mesh.
 
 ## Quick start
 
 ```sh
-# 1. one-time: create server/.env with your Open Charge Map key
-cp server/.env.example server/.env
-# edit server/.env and fill in OCM_API_KEY
-
-# 2. build and run both containers
+# No .env file or API key is required.
 docker compose up --build
 ```
 
+- Compose runs the seed job first, then the backend, then the frontend. Seeding
+  is idempotent and skips when the data volume already has stations.
+- `env HISTORY_DAYS=2 docker compose up --build` uses less synthetic history
+  for a faster first seed.
+- Set `FRONTEND_PORT` to change the host port, for example
+  `FRONTEND_PORT=8090 docker compose up --build`.
 - Frontend: http://localhost:8080
-- Backend health check: http://localhost:5000/api/health
+- Backend readiness: http://localhost:5000/api/ready
 
-First boot re-seeds ~1,900 real stations from Open Charge Map (or from the
-cached copy — see below), which takes a little while. Watch for `Server
-listening on port 5000` in the logs.
-
-Stop everything with `Ctrl+C`, or `docker compose down` from another
-terminal. Add `-v` (`docker compose down -v`) to also delete the persisted
-database volume and force a full reseed next time.
+Use `docker compose down` to stop the services. `docker compose down -v`
+deletes the data volume. If the seed job reports an old-schema database,
+follow the instructions in its error; the usual fix is `docker compose down -v`
+and then `docker compose up --build` to seed a clean volume.
 
 ## What's in each image
 
 **`server/Dockerfile`** — single stage. `better-sqlite3` is a native addon;
 the image uses `node:22-bookworm-slim` (glibc, not Alpine/musl) so its
-prebuilt binary installs without needing a C++ toolchain.
+prebuilt binary installs without needing a C++ toolchain. It runs as the
+unprivileged `node` user.
 
 **`Dockerfile`** (frontend, root) — two stages:
 
-1. **builder**: full `npm install` + `npm run build`. This produces
+1. **builder**: full `npm ci` + `npm run build`. This produces
    `dist/client` (static assets) and `dist/server` (the SSR entrypoint).
    Nitro's `node-server` preset traces and inlines the dependencies that
    entrypoint actually needs, so...
@@ -61,8 +61,8 @@ volume (`backend-data`). That means:
 
 - Restarting or rebuilding the backend container keeps existing station
   data and crowdsourced reports.
-- If Open Charge Map is unreachable on startup, the server falls back to
-  the cached copy in that same volume instead of failing to boot.
+- The seed job copies the committed caches into the volume when they are not
+  already present, and seeds from those caches without requiring an API key.
 
 ## Deploying somewhere other than localhost
 
@@ -85,7 +85,9 @@ rather than going straight to Compose:
 
 ```sh
 docker build -t ev-backend ./server
-docker run --rm -p 5000:5000 --env-file server/.env -v ev-backend-data:/app/data ev-backend
+docker volume create ev-backend-data
+docker run --rm -v ev-backend-data:/app/data ev-backend sh -c "cp -n src/db/ocm-raw-cache.json src/db/overpass-cache.json /app/data/ && node src/db/seed.js"
+docker run --rm -p 5000:5000 -v ev-backend-data:/app/data ev-backend
 
 docker build -t ev-frontend .
 docker run --rm -p 8080:3000 ev-frontend
