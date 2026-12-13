@@ -446,6 +446,18 @@ function PlannerPage() {
                 )}
               </div>
 
+              {result.journeyStops.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:brightness-110 disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  {downloading ? "Generating PDF…" : "Download Offline Journey PDF"}
+                </button>
+              )}
+
               <div className="relative h-[40vh] min-h-64 overflow-hidden rounded-xl border border-border">
                 <MapPlaceholder
                   stations={[]}
@@ -479,18 +491,6 @@ function PlannerPage() {
                   )}
                 </div>
               </details>
-
-              {result.journeyStops.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  disabled={downloading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:brightness-110 disabled:opacity-60"
-                >
-                  <Download className="h-4 w-4" />
-                  {downloading ? "Generating PDF…" : "Download Offline Journey PDF"}
-                </button>
-              )}
 
               <details className="rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-xs text-muted-foreground">
                 <summary className="cursor-pointer font-semibold text-foreground hover:text-primary">
