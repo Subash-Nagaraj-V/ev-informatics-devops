@@ -6,6 +6,7 @@ import { TopNavbar } from "@/components/ev/TopNavbar";
 import { TripPlannerForm, type TripPlan } from "@/components/ev/TripPlannerForm";
 import { MapPlaceholder } from "@/components/ev/MapPlaceholder";
 import type { MapStop } from "@/components/ev/MapView";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { downsampleRoute, fetchRoute } from "@/lib/routing";
 import {
@@ -167,10 +168,12 @@ function computeRouteLegs(
 
 function PlannerPage() {
   const { start: searchStart, dest: searchDest, range: searchRange } = Route.useSearch();
+  const isMobile = useIsMobile();
   const [result, setResult] = useState<PlanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [mobileFormExpanded, setMobileFormExpanded] = useState(true);
   const [initialStart, setInitialStart] = useState<GeocodeResult | null>(null);
   const [initialDest, setInitialDest] = useState<GeocodeResult | null>(null);
   const isPlanningRef = useRef(false);
@@ -179,6 +182,10 @@ function PlannerPage() {
     queryFn: fetchMeta,
     staleTime: 60_000,
   });
+
+  useEffect(() => {
+    if (result && isMobile) setMobileFormExpanded(false);
+  }, [result, isMobile]);
 
   useEffect(() => {
     if (!searchStart || !searchDest) return;
@@ -235,6 +242,7 @@ function PlannerPage() {
   async function handlePlan(plan: TripPlan) {
     if (isPlanningRef.current) return;
     isPlanningRef.current = true;
+    setMobileFormExpanded(true);
     setError(null);
     setResult(null);
 
@@ -364,14 +372,31 @@ function PlannerPage() {
   return (
     <div className="flex min-h-screen flex-col text-foreground lg:h-screen">
       <TopNavbar activeView="planner" />
-      <div className="relative flex flex-1 flex-col overflow-visible lg:flex-row lg:overflow-hidden">
-        <div className="m-4 flex flex-col gap-4 lg:mr-0 lg:w-full lg:max-w-md lg:shrink-0 lg:overflow-y-auto">
-          <TripPlannerForm
-            onPlan={handlePlan}
-            loading={loading}
-            initialStart={initialStart}
-            initialDestination={initialDest}
-          />
+      <div className="relative flex flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
+        <div className="m-3 flex flex-col gap-3 md:m-4 md:mr-0 md:w-full md:max-w-md md:shrink-0 md:gap-4 md:overflow-y-auto">
+          {isMobile && result && !mobileFormExpanded ? (
+            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-black/10">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {result.start} → {result.destination} · {result.rangeKm} km range
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFormExpanded(true)}
+                className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+              >
+                Edit
+              </button>
+            </div>
+          ) : (
+            <div className="[&>div]:p-4 [&>div>form]:space-y-3 [&>div>h1]:mb-3 md:[&>div]:p-6 md:[&>div>form]:space-y-4 md:[&>div>h1]:mb-6">
+              <TripPlannerForm
+                onPlan={handlePlan}
+                loading={loading}
+                initialStart={initialStart}
+                initialDestination={initialDest}
+              />
+            </div>
+          )}
 
           {loading && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 font-sans text-sm font-semibold text-amber-400">
@@ -385,7 +410,103 @@ function PlannerPage() {
             </div>
           )}
 
-          {result && (
+          {isMobile && result && (
+            <div className="flex flex-col gap-3 font-sans text-sm">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-black/20">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
+                    <Car className="h-3.5 w-3.5" />
+                    EV Route
+                  </div>
+                  <span className="text-right text-xs text-muted-foreground">
+                    Safe range: <strong>{result.safeRangeKm} km</strong>
+                  </span>
+                </div>
+
+                <SafetyBanner result={result} />
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <span>
+                    Distance: <strong>{result.distanceKm.toFixed(1)} km</strong>
+                  </span>
+                  <span>
+                    Est. travel time: <strong>{formatDuration(result.durationMin)}</strong>
+                  </span>
+                </div>
+
+                {result.source === "straight-line" && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div>
+                      Could not fetch actual road directions. Route suggestions and distance
+                      estimates are based on straight-line calculations and may be incomplete.
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative h-[40vh] min-h-64 overflow-hidden rounded-xl border border-border">
+                <MapPlaceholder
+                  stations={[]}
+                  routeCoordinates={result.routeCoordinates}
+                  endpoints={result.endpoints}
+                  stops={result.stops}
+                  center={[result.endpoints.start.lat, result.endpoints.start.lng]}
+                />
+              </div>
+
+              <details className="rounded-xl border border-border bg-card px-3.5 py-3 text-xs">
+                <summary className="cursor-pointer font-bold uppercase tracking-wide text-muted-foreground hover:text-primary">
+                  Leg-by-leg safety audit ({result.legs.length})
+                </summary>
+                <div className="mt-3 flex flex-col gap-2">
+                  <LegAuditItems legs={result.legs} />
+                </div>
+              </details>
+
+              <details className="rounded-xl border border-border bg-card px-3.5 py-3 text-xs">
+                <summary className="cursor-pointer font-bold uppercase tracking-wide text-muted-foreground hover:text-primary">
+                  Charging stops ({result.journeyStops.length})
+                </summary>
+                <div className="mt-3 flex flex-col gap-2">
+                  {result.journeyStops.length > 0 ? (
+                    <ChargingStopItems stops={result.journeyStops} />
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No charging stops are needed for this route.
+                    </p>
+                  )}
+                </div>
+              </details>
+
+              {result.journeyStops.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:brightness-110 disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  {downloading ? "Generating PDF…" : "Download Offline Journey PDF"}
+                </button>
+              )}
+
+              <details className="rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <summary className="cursor-pointer font-semibold text-foreground hover:text-primary">
+                  Dataset &amp; Coverage Note
+                </summary>
+                <p className="mt-1.5 leading-relaxed">
+                  Open Charge Map station data
+                  {meta?.totalStations
+                    ? ` (${meta.totalStations.toLocaleString()} stations indexed)`
+                    : ""}
+                  . Crowd-sourced registries may reflect a subset of real-world deployments.
+                </p>
+              </details>
+            </div>
+          )}
+
+          {!isMobile && result && (
             <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-black/20">
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
@@ -571,20 +692,142 @@ function PlannerPage() {
           )}
         </div>
 
-        <div className="relative mx-4 mb-4 h-80 shrink-0 overflow-hidden rounded-lg border border-border lg:m-0 lg:h-auto lg:flex-1 lg:rounded-none lg:border-0">
-          <MapPlaceholder
-            stations={[]}
-            routeCoordinates={result?.routeCoordinates}
-            endpoints={result?.endpoints}
-            stops={result?.stops}
-            center={
-              result?.endpoints.start
-                ? [result.endpoints.start.lat, result.endpoints.start.lng]
-                : undefined
-            }
-          />
-        </div>
+        {!isMobile && (
+          <div className="relative mx-4 mb-4 h-80 shrink-0 overflow-hidden rounded-lg border border-border md:m-0 md:h-auto md:flex-1 md:rounded-none md:border-0">
+            <MapPlaceholder
+              stations={[]}
+              routeCoordinates={result?.routeCoordinates}
+              endpoints={result?.endpoints}
+              stops={result?.stops}
+              center={
+                result?.endpoints.start
+                  ? [result.endpoints.start.lat, result.endpoints.start.lng]
+                  : undefined
+              }
+            />
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+function SafetyBanner({ result }: { result: PlanResult }) {
+  if (result.overallSafety === "fine") {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
+        <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+        <span>All leg distances are within safe usable range (85% battery threshold).</span>
+      </div>
+    );
+  }
+
+  if (result.overallSafety === "caution") {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+        <span>
+          Caution: One or more legs exceed safe usable range ({result.safeRangeKm}km), but stay
+          within full battery range ({result.rangeKm}km).
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
+      <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+      <span>
+        High Risk: One or more legs exceed full vehicle range ({result.rangeKm}km)! Infrastructure
+        gaps exist along this route.
+      </span>
+    </div>
+  );
+}
+
+function LegAuditItems({ legs }: { legs: RouteLeg[] }) {
+  return (
+    <>
+      {legs.map((leg, idx) => {
+        let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+        let labelText = "Safe Range OK";
+
+        if (leg.status === "caution") {
+          badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+          labelText = `+${leg.overageKm} km over safe range`;
+        } else if (leg.status === "severe") {
+          badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+          labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
+        }
+
+        return (
+          <div
+            key={`leg-${idx}`}
+            className="flex flex-col rounded-xl border border-border bg-secondary/30 px-3 py-2 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-semibold text-foreground">
+                  Leg {idx + 1}: {leg.fromLabel} &rarr; {leg.toLabel}
+                </span>
+                <span className="text-muted-foreground">
+                  {leg.distanceKm} km (Safe Limit: {leg.safeRangeKm} km)
+                </span>
+              </div>
+              <span className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${badgeClass}`}>
+                {labelText}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function ChargingStopItems({ stops }: { stops: JourneyStop[] }) {
+  return (
+    <>
+      {stops.map((s, i) => (
+        <div
+          key={`${s.name}-${i}`}
+          className="flex flex-col gap-1 rounded-xl border border-border bg-secondary/40 px-3 py-2.5 text-xs"
+        >
+          <p className="font-semibold text-foreground">
+            {i + 1}. {s.name}
+          </p>
+          <p className="text-muted-foreground">{s.operator}</p>
+          <p className="text-muted-foreground">
+            {s.connectors && s.connectors.length > 0
+              ? s.connectors.map((c) => `${c.connectorType} (${c.powerRatingKW}kW)`).join(", ")
+              : `${s.connectorType || "Unknown"} (${s.powerRatingKW || 22}kW)`}
+          </p>
+          {s.amenityTags && s.amenityTags.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {s.amenityTags.map((tag: string) => {
+                const isConfirmed = tag.startsWith("onsite:");
+                const isNearby = tag.startsWith("nearby:");
+                const name = tag.replace(/^(onsite|nearby|inferred):/, "");
+                const prefix = isConfirmed ? "Onsite " : isNearby ? "Nearby " : "Inferred ";
+                const badgeColor = isConfirmed
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  : isNearby
+                    ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
+                    : "bg-purple-500/15 text-purple-300 border-purple-500/30";
+                return (
+                  <span
+                    key={tag}
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeColor}`}
+                  >
+                    {prefix}
+                    {name.charAt(0).toUpperCase() + name.slice(1)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+    </>
   );
 }
