@@ -9,6 +9,7 @@ import metaRouter from "./routes/meta.js";
 import geocodeRouter from "./routes/geocode.js";
 import { startSimulator } from "./services/simulator.js";
 import { startRetention } from "./services/retention.js";
+import { metricsHandler, metricsMiddleware } from "./middleware/metrics.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -18,6 +19,17 @@ if (stationCount === 0) {
 }
 
 const app = express();
+const rawTrustProxy = (process.env.TRUST_PROXY ?? "").trim();
+if (rawTrustProxy) {
+  const trustProxy = /^\d+$/.test(rawTrustProxy)
+    ? Number(rawTrustProxy)
+    : rawTrustProxy === "true"
+      ? true
+      : rawTrustProxy;
+  app.set("trust proxy", trustProxy);
+  console.log(`Trusting proxy headers: ${rawTrustProxy}`);
+}
+
 const corsOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((o) => o.trim())
@@ -30,6 +42,7 @@ if (corsOpen) {
   console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
 }
 app.use(express.json({ limit: "1mb" }));
+app.use(metricsMiddleware);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.get("/api/ready", (req, res) => {
@@ -42,6 +55,7 @@ app.get("/api/ready", (req, res) => {
     return res.status(503).json({ status: "not-ready" });
   }
 });
+app.get("/metrics", metricsHandler);
 app.use("/api", stationsRouter);
 app.use("/api", predictRouter);
 app.use("/api", routeStationsRouter);

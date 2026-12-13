@@ -79,6 +79,7 @@ running each image individually).
 | `PORT` | `5000` | Port the server listens on. |
 | `DATA_DIR` | `server/src/db` | Directory for database and cached data. |
 | `CORS_ORIGIN` | Unset (open) | Comma-separated list of origins to restrict CORS access. |
+| `TRUST_PROXY` | Off when unset | Number of proxy hops, `true`, or a subnet. Set to `1` behind one ingress or proxy so the geocode rate limit sees real client IPs. |
 | `ENABLE_SIMULATOR` | `true` | Set to `false` or `0` to disable the simulator and retention job. |
 | `EVENT_RETENTION_DAYS` | `28` | Days to retain status events. |
 | `HISTORY_DAYS` | `28` | Seed history length in days (1–365); seed only. |
@@ -89,6 +90,8 @@ running each image individually).
 ## API
 
 `/api/geocode` is limited to 30 requests per minute per IP; `/api/health` and `/api/ready` are the liveness and readiness probes.
+
+`GET /metrics`: Prometheus metrics (do not expose publicly).
 
 ## Notes
 
