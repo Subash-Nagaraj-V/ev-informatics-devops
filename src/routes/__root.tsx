@@ -79,13 +79,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#8b7cf6" },
-      { title: "EV Informatics — Live Charging Map" },
+      { title: "EV Informatics — EV Charging Map" },
       {
         name: "description",
         content: "Live map and trip planner for India's EV charging network.",
       },
       { name: "author", content: "EV Informatics" },
-      { property: "og:title", content: "EV Informatics — Live Charging Map" },
+      { property: "og:title", content: "EV Informatics — EV Charging Map" },
       {
         property: "og:description",
         content: "Live map and trip planner for India's EV charging network.",
@@ -93,7 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "EV Informatics — Live Charging Map" },
+      { name: "twitter:title", content: "EV Informatics — EV Charging Map" },
       {
         name: "twitter:description",
         content: "Live map and trip planner for India's EV charging network.",
@@ -153,11 +153,32 @@ function RootComponent() {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
-        console.error("Service worker registration failed:", err);
-      });
+    if (import.meta.env.PROD) {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch((err) => {
+          console.error("Service worker registration failed:", err);
+        });
+      }
+      return;
     }
+
+    void (async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((registration) => registration.unregister()));
+        }
+      } catch (err) {
+        console.error("Development service worker cleanup failed:", err);
+      }
+
+      try {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
+      } catch (err) {
+        console.error("Development Cache Storage cleanup failed:", err);
+      }
+    })();
   }, []);
 
   return (

@@ -255,7 +255,10 @@ function PlannerPage() {
       if (!withinRange) {
         const usableRangeKm = plan.rangeKm * RANGE_SAFETY_FACTOR;
         stopsNeeded = Math.max(0, Math.ceil(route.distanceKm / usableRangeKm) - 1);
-        const maxStopsToShow = Math.min(stopsNeeded, MAX_DISPLAYABLE_STOPS);
+        // stopsNeeded is only the ideal minimum for evenly spaced stops. Real stations are
+        // sparser, so let the picker add stops (up to the display cap) until the rest of
+        // the route fits the usable range.
+        const maxStopsToShow = MAX_DISPLAYABLE_STOPS;
 
         const nearby = await fetchRouteStations({
           startLat: startCoords.lat,

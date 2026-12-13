@@ -16,6 +16,7 @@ if (!CONTACT_EMAIL) {
 const MIN_REQUEST_INTERVAL_MS = 1100;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
+const LATIN_LETTER_RE = /\p{Script=Latin}/u;
 
 const cache = new Map();
 let lastRequestAt = 0;
@@ -513,7 +514,7 @@ function findFuzzyCityMatches(query) {
 }
 
 async function fetchNominatim(query) {
-  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(query)}&format=json&countrycodes=in&limit=10&addressdetails=1`;
+  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(query)}&format=json&countrycodes=in&limit=10&addressdetails=1&namedetails=1`;
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
     signal: AbortSignal.timeout(8000),
@@ -524,8 +525,17 @@ async function fetchNominatim(query) {
 
 function formatResult(raw) {
   const addr = raw.address || {};
+  const nameTags = raw.namedetails || {};
+  const readableName = [raw.name, nameTags["name:en"], nameTags["int_name"]].find(
+    (n) => n && LATIN_LETTER_RE.test(n),
+  );
+  // The place's own name must be readable. If it only has a non-Latin name, skip it
+  // instead of falling back to a parent area, which would show another place's name
+  // at this place's coordinates.
+  if (raw.name && !readableName) return null;
+
   let primary =
-    raw.name ||
+    readableName ||
     addr.city ||
     addr.town ||
     addr.village ||
@@ -593,7 +603,7 @@ export async function geocodePlace(query) {
   const formatted = raw
     .filter((r) => ALLOWED_ADDRESS_TYPES.has(r.addresstype || r.type))
     .map(formatResult)
-    .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+    .filter((r) => r && Number.isFinite(r.lat) && Number.isFinite(r.lng));
 
   // Stable sort: settlements first, administrative regions after — preserves
   // Nominatim's own relevance order within each group (Array.sort is stable),

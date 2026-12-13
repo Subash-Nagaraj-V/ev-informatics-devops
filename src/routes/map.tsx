@@ -35,7 +35,11 @@ function LiveMapPage() {
   const [showCoverageInfo, setShowCoverageInfo] = useState(false);
   const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
 
-  const { data: stations = [] } = useQuery({
+  const {
+    data: stations = [],
+    isError: stationsError,
+    refetch: refetchStations,
+  } = useQuery({
     queryKey: ["stations"],
     queryFn: fetchStations,
     refetchInterval: 15_000,
@@ -198,12 +202,27 @@ function LiveMapPage() {
 
       {/* Map */}
       <div className="relative flex-1 overflow-hidden">
-        <MapPlaceholder
-          stations={visible}
-          selectedStationId={selectedLive?.id}
-          onMarkerClick={handleMarkerClick}
-          flyTo={flyTo}
-        />
+        {stationsError ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+            <p className="font-sans text-sm text-muted-foreground">
+              Couldn't load stations. Check that the server is running.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetchStations()}
+              className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <MapPlaceholder
+            stations={visible}
+            selectedStationId={selectedLive?.id}
+            onMarkerClick={handleMarkerClick}
+            flyTo={flyTo}
+          />
+        )}
       </div>
       <StationDetailModal
         station={selectedLive}
