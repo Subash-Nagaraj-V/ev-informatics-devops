@@ -141,22 +141,21 @@ function drawCircleMarker(
   }
 }
 
-// The legend always sits in this fixed bottom-left rectangle. Depending on
-// a route's actual geography, a source/destination/stop label can land right
-// on top of it (e.g. a westbound route puts the destination marker in that
-// same corner) — drawLabelCallout checks against this rect and moves itself
-// out of the way rather than silently overlapping it.
+// Depending on a route's actual geography, a source/destination/stop label
+// can land on top of the legend — drawLabelCallout checks against its chosen
+// rect and moves itself out of the way rather than silently overlapping it.
 const LEGEND_MARGIN = 14;
 const LEGEND_WIDTH = 168;
 const LEGEND_ROW_HEIGHT = 22;
 const LEGEND_ITEM_COUNT = 3;
 const LEGEND_HEIGHT = LEGEND_ITEM_COUNT * LEGEND_ROW_HEIGHT + 14;
-const LEGEND_RECT = {
+const BOTTOM_LEFT_LEGEND_RECT = {
   x: LEGEND_MARGIN,
   y: CANVAS_HEIGHT - LEGEND_HEIGHT - LEGEND_MARGIN,
   w: LEGEND_WIDTH,
   h: LEGEND_HEIGHT,
 };
+const MARKER_CLEARANCE = 14;
 
 interface Rect {
   x: number;
@@ -167,6 +166,11 @@ interface Rect {
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function markerClearanceRect(x: number, y: number, size: number): Rect {
+  const radius = size + 1.25 + MARKER_CLEARANCE;
+  return { x: x - radius, y: y - radius, w: radius * 2, h: radius * 2 };
 }
 
 /** Draws a "Source: X" / "Destination: X" / "Stop N: X" text callout next
@@ -180,6 +184,7 @@ function drawLabelCallout(
   text: string,
   accentColor: string,
   anchor: "above" | "below",
+  legendRect: Rect,
 ) {
   ctx.font = "bold 12px monospace";
   const clipped = truncateToWidth(ctx, text, 220);
@@ -194,13 +199,13 @@ function drawLabelCallout(
   let boxY = anchor === "above" ? above : below;
 
   let box: Rect = { x: boxX, y: boxY, w: boxW, h: boxH };
-  if (rectsOverlap(box, LEGEND_RECT)) {
+  if (rectsOverlap(box, legendRect)) {
     // Try the opposite side first...
     const alt = anchor === "above" ? below : above;
     box = { ...box, y: alt };
-    if (rectsOverlap(box, LEGEND_RECT)) {
+    if (rectsOverlap(box, legendRect)) {
       // ...and if that's still blocked, sit directly above the legend.
-      boxY = LEGEND_RECT.y - boxH - 6;
+      boxY = legendRect.y - boxH - 6;
       box = { ...box, y: boxY };
     }
   }
@@ -217,7 +222,7 @@ function drawLabelCallout(
   ctx.fillText(clipped, box.x + box.w / 2, box.y + box.h / 2 + 1);
 }
 
-function drawLegend(ctx: CanvasRenderingContext2D) {
+function drawLegend(ctx: CanvasRenderingContext2D, legendRect: Rect) {
   const items: { draw: (x: number, y: number) => void; text: string }[] = [
     { draw: (x, y) => drawDiamondMarker(ctx, x, y, MARKER_COLOR.source, 8), text: "Source" },
     {
@@ -231,14 +236,14 @@ function drawLegend(ctx: CanvasRenderingContext2D) {
   ];
 
   ctx.fillStyle = "rgba(10,12,22,0.88)";
-  ctx.fillRect(LEGEND_RECT.x, LEGEND_RECT.y, LEGEND_RECT.w, LEGEND_RECT.h);
+  ctx.fillRect(legendRect.x, legendRect.y, legendRect.w, legendRect.h);
   ctx.strokeStyle = "rgba(255,255,255,0.25)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(LEGEND_RECT.x, LEGEND_RECT.y, LEGEND_RECT.w, LEGEND_RECT.h);
+  ctx.strokeRect(legendRect.x, legendRect.y, legendRect.w, legendRect.h);
 
   items.forEach((item, i) => {
-    const iy = LEGEND_RECT.y + 15 + i * LEGEND_ROW_HEIGHT;
-    const ix = LEGEND_RECT.x + 18;
+    const iy = legendRect.y + 15 + i * LEGEND_ROW_HEIGHT;
+    const ix = legendRect.x + 18;
     item.draw(ix, iy);
     ctx.fillStyle = "#e5e7eb";
     ctx.font = "11px monospace";
@@ -289,6 +294,32 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     return [x, y];
   }
 
+  const [sx, sy] = project([input.endpoints.start.lat, input.endpoints.start.lng]);
+  const [dx, dy] = project([input.endpoints.end.lat, input.endpoints.end.lng]);
+  const stopPositions = input.stops.map((s) => project([s.lat, s.lng]));
+  const markerRects = [
+    markerClearanceRect(sx, sy, 14),
+    markerClearanceRect(dx, dy, 15),
+    ...stopPositions.map(([x, y]) => markerClearanceRect(x, y, 13)),
+  ];
+  const legendCandidates: Rect[] = [
+    BOTTOM_LEFT_LEGEND_RECT,
+    {
+      ...BOTTOM_LEFT_LEGEND_RECT,
+      x: CANVAS_WIDTH - LEGEND_WIDTH - LEGEND_MARGIN,
+    },
+    { ...BOTTOM_LEFT_LEGEND_RECT, y: LEGEND_MARGIN },
+    {
+      ...BOTTOM_LEFT_LEGEND_RECT,
+      x: CANVAS_WIDTH - LEGEND_WIDTH - LEGEND_MARGIN,
+      y: LEGEND_MARGIN,
+    },
+  ];
+  const legendRect =
+    legendCandidates.find(
+      (candidate) => !markerRects.some((marker) => rectsOverlap(candidate, marker)),
+    ) ?? BOTTOM_LEFT_LEGEND_RECT;
+
   ctx.strokeStyle = "rgba(255,255,255,0.08)";
   ctx.lineWidth = 1;
   for (let i = 0; i <= 8; i++) {
@@ -317,7 +348,6 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     ctx.stroke();
   }
 
-  const [sx, sy] = project([input.endpoints.start.lat, input.endpoints.start.lng]);
   drawDiamondMarker(ctx, sx, sy, MARKER_COLOR.source);
   drawLabelCallout(
     ctx,
@@ -326,9 +356,9 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     `Source: ${primaryName(input.start)}`,
     MARKER_COLOR.source,
     "above",
+    legendRect,
   );
 
-  const [dx, dy] = project([input.endpoints.end.lat, input.endpoints.end.lng]);
   drawTriangleMarker(ctx, dx, dy, MARKER_COLOR.destination);
   drawLabelCallout(
     ctx,
@@ -337,15 +367,16 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     `Destination: ${primaryName(input.destination)}`,
     MARKER_COLOR.destination,
     "below",
+    legendRect,
   );
 
   input.stops.forEach((s, i) => {
-    const [x, y] = project([s.lat, s.lng]);
+    const [x, y] = stopPositions[i];
     drawCircleMarker(ctx, x, y, MARKER_COLOR.stop, String(i + 1));
-    drawLabelCallout(ctx, x, y, `Stop ${i + 1}: ${s.name}`, MARKER_COLOR.stop, "above");
+    drawLabelCallout(ctx, x, y, `Stop ${i + 1}: ${s.name}`, MARKER_COLOR.stop, "above", legendRect);
   });
 
-  drawLegend(ctx);
+  drawLegend(ctx, legendRect);
 
   return canvas.toDataURL("image/png");
 }
@@ -393,10 +424,12 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   doc.setFont("courier", "bold");
   doc.setFontSize(11);
   doc.text(
-    `Total distance: ${input.distanceKm.toFixed(1)} km   |   Est. driving time: ${formatDuration(input.durationMin)}   |   Charging stops shown: ${input.stops.length}`,
+    `Total distance: ${input.distanceKm.toFixed(1)} km | Est. driving time: ${formatDuration(input.durationMin)}`,
     marginX,
     y,
   );
+  y += 14;
+  doc.text(`Charging stops shown: ${input.stops.length}`, marginX, y);
   y += 16;
   doc.setFont("courier", "normal");
   doc.setFontSize(10);
