@@ -376,8 +376,9 @@ function PlannerPage() {
         <div className="m-3 flex flex-col gap-3 md:m-4 md:mr-0 md:w-full md:max-w-md md:shrink-0 md:gap-4 md:overflow-y-auto">
           {isMobile && result && !mobileFormExpanded ? (
             <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-black/10">
-              <span className="min-w-0 flex-1 truncate font-medium">
-                {result.start} → {result.destination} · {result.rangeKm} km range
+              <span className="min-w-0 flex-1 break-words whitespace-normal font-medium">
+                {result.start.split(",")[0].trim()} → {result.destination.split(",")[0].trim()} ·{" "}
+                {result.rangeKm} km range
               </span>
               <button
                 type="button"
