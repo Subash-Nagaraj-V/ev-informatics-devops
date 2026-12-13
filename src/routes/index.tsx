@@ -1,200 +1,120 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Car, MapPin, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Car, FileDown, MapPin, MessageSquareText, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { TopNavbar } from "@/components/ev/TopNavbar";
-import { fetchStations } from "@/lib/api";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
 });
 
-const STATUS_BADGES = [
-  { label: "Available", color: "var(--status-available)" },
-  { label: "Charging", color: "var(--status-charging)" },
-  { label: "Fault / Offline", color: "var(--status-fault)" },
+const FEATURES = [
+  {
+    icon: MapPin,
+    title: "Real stations",
+    description: "From Open Charge Map",
+  },
+  {
+    icon: Zap,
+    title: "Simulated live status",
+    description: "Clearly labeled estimates",
+  },
+  {
+    icon: MessageSquareText,
+    title: "Crowdsourced reports",
+    description: "Community updates",
+  },
+  {
+    icon: Car,
+    title: "Range-aware planner",
+    description: "Safety-audited legs",
+  },
+  {
+    icon: FileDown,
+    title: "Offline journey PDF",
+    description: "Save your trip plan",
+  },
 ];
 
 function LandingPage() {
-  const { data: stations = [] } = useQuery({
-    queryKey: ["stations"],
-    queryFn: fetchStations,
-    staleTime: 60_000,
-  });
-  const stationCount = stations.length;
-
   return (
     <div className="min-h-screen text-foreground">
       <TopNavbar activeView="home" />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden px-4 py-16 sm:py-24">
-        <div
-          className="pointer-events-none absolute inset-0 -z-10"
-          aria-hidden
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 20% 15%, oklch(0.72 0.19 290 / 18%), transparent 45%), radial-gradient(circle at 80% 10%, oklch(0.78 0.18 155 / 14%), transparent 40%)",
-          }}
-        />
+      <main>
+        <section className="relative overflow-hidden px-4 pb-6 pt-7 sm:py-24">
+          <div
+            className="pointer-events-none absolute inset-0 -z-10"
+            aria-hidden
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 20% 15%, oklch(0.72 0.19 290 / 18%), transparent 45%), radial-gradient(circle at 80% 10%, oklch(0.78 0.18 155 / 14%), transparent 40%)",
+            }}
+          />
 
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-wide text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            Real station data · Simulated live status
-          </div>
+          <div className="mx-auto max-w-4xl text-center">
+            <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-primary sm:mb-5 sm:px-4 sm:text-xs">
+              <Zap className="h-3.5 w-3.5" />
+              EV Informatics · India charging guide
+            </p>
 
-          <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-            Find Charging
-            <span className="text-gradient block py-1">Anywhere in India</span>
-          </h1>
+            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl">
+              Find EV chargers
+              <span className="text-gradient block">across India and plan the trip</span>
+            </h1>
 
-          <p className="mx-auto mt-5 max-w-xl font-sans text-base text-muted-foreground sm:text-lg">
-            Live map and range-aware trip planning across{" "}
-            {stationCount > 0 ? stationCount.toLocaleString() : "1,846"} real EV charging stations —
-            sourced from Open Charge Map, with simulated live status and crowdsourced reports.
-          </p>
+            <p className="mx-auto mt-3 max-w-2xl font-sans text-sm text-muted-foreground sm:mt-5 sm:text-lg">
+              Explore real charging stations, compare simulated live status, and find a route that
+              fits your range.
+            </p>
 
-          <ul className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            {STATUS_BADGES.map((s) => (
-              <li
-                key={s.label}
-                className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 font-sans text-xs font-medium text-foreground"
+            <div className="mx-auto mt-5 flex w-full max-w-lg flex-col gap-3 sm:mt-8 sm:flex-row">
+              <Button asChild size="lg" className="h-12 w-full rounded-xl sm:flex-1">
+                <Link to="/map">
+                  <MapPin className="h-4 w-4" />
+                  Open live map
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-12 w-full rounded-xl border-primary/40 bg-card/60 sm:flex-1"
               >
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: s.color, boxShadow: `0 0 8px 1px ${s.color}` }}
-                  aria-hidden
-                />
-                {s.label}
-              </li>
-            ))}
-          </ul>
-
-          <div className="mx-auto mt-10 grid max-w-lg grid-cols-2 gap-4">
-            <div className="card-hover rounded-2xl border border-border bg-card p-5 text-left shadow-lg shadow-black/20">
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                <MapPin className="h-5 w-5" />
-              </div>
-              <p className="font-display text-xl font-bold">
-                {stationCount > 0 ? stationCount.toLocaleString() : "1,846"}
-              </p>
-              <p className="font-sans text-xs text-muted-foreground">Real stations across India</p>
-            </div>
-            <div className="card-hover rounded-2xl border border-border bg-card p-5 text-left shadow-lg shadow-black/20">
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[oklch(0.78_0.18_155/15%)] text-[oklch(0.78_0.18_155)]">
-                <Zap className="h-5 w-5" />
-              </div>
-              <p className="font-display text-xl font-bold">Live</p>
-              <p className="font-sans text-xs text-muted-foreground">
-                Status updates &amp; reports
-              </p>
+                <Link to="/planner">
+                  <Car className="h-4 w-4" />
+                  Plan a trip
+                </Link>
+              </Button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Action cards */}
-      <section className="px-4 pb-20">
-        <div className="mx-auto max-w-4xl">
-          <div className="mb-10 text-center">
-            <h2 className="font-display text-2xl font-bold sm:text-3xl">
-              Where do you want to start?
-            </h2>
-            <p className="mt-2 font-sans text-sm text-muted-foreground">
-              Choose one of the options below to get going
+        <section className="px-4 pb-8 pt-2 sm:pb-16 sm:pt-4">
+          <div className="mx-auto max-w-6xl">
+            <h2 className="sr-only">What you can do with EV Informatics</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+              {FEATURES.map(({ icon: Icon, title, description }) => (
+                <div
+                  key={title}
+                  className="rounded-xl border border-border bg-card/80 p-3 shadow-lg shadow-black/10 sm:rounded-2xl sm:p-4"
+                >
+                  <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <h3 className="font-display text-xs font-bold sm:text-sm">{title}</h3>
+                  <p className="mt-1 truncate font-sans text-[11px] text-muted-foreground sm:text-xs">
+                    {description}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-center font-sans text-[11px] text-muted-foreground sm:mt-6 sm:text-xs">
+              Station data from Open Charge Map · Status is simulated, with crowdsourced reports.
             </p>
           </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <ActionCard
-              to="/map"
-              icon={<MapPin className="h-6 w-6" />}
-              iconColorVar="var(--primary)"
-              title="Live Map"
-              description="Browse every real charging station across India with simulated live status, search, and filters."
-            />
-            <ActionCard
-              to="/planner"
-              icon={<Car className="h-6 w-6" />}
-              iconColorVar="var(--status-available)"
-              title="EV Car Trip Planner"
-              description="Plan a car road trip with range-aware charging stops, and download an offline PDF."
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-border px-4 py-12">
-        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-8 sm:grid-cols-3">
-          <div>
-            <p className="text-gradient font-display text-lg font-bold">EV Informatics</p>
-            <p className="mt-2 font-sans text-xs text-muted-foreground">
-              Live charging map &amp; trip planner for India's EV network.
-            </p>
-          </div>
-          <div>
-            <h4 className="font-sans text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              Coverage
-            </h4>
-            <ul className="mt-3 space-y-1.5 font-sans text-sm text-foreground">
-              <li>India-wide · every state &amp; UT</li>
-              <li>{stationCount > 0 ? stationCount.toLocaleString() : "1,900+"} real stations</li>
-              <li>Sourced from Open Charge Map</li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-sans text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              Key benefits
-            </h4>
-            <ul className="mt-3 space-y-1.5 font-sans text-sm text-foreground">
-              <li>Simulated status &amp; crowdsourced reports</li>
-              <li>Real driving directions (OSRM)</li>
-              <li>Offline journey PDF export</li>
-            </ul>
-          </div>
-        </div>
-        <p className="mx-auto mt-10 max-w-4xl text-center font-display text-sm italic text-muted-foreground">
-          "Every charge point mapped is one less worry on the road."
-        </p>
-      </footer>
+        </section>
+      </main>
     </div>
-  );
-}
-
-function ActionCard({
-  to,
-  icon,
-  iconColorVar,
-  title,
-  description,
-}: {
-  to: string;
-  icon: React.ReactNode;
-  iconColorVar: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="card-hover group flex flex-col rounded-2xl border border-border bg-card p-6 shadow-lg shadow-black/20 transition-colors hover:border-[var(--icon-color)]"
-      style={{ "--icon-color": iconColorVar } as React.CSSProperties}
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <div
-          className="flex h-11 w-11 items-center justify-center rounded-xl"
-          style={{
-            backgroundColor: `color-mix(in oklch, ${iconColorVar} 18%, transparent)`,
-            color: iconColorVar,
-          }}
-        >
-          {icon}
-        </div>
-        <ArrowRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-foreground" />
-      </div>
-      <h3 className="font-display text-lg font-bold">{title}</h3>
-      <p className="mt-1.5 font-sans text-sm text-muted-foreground">{description}</p>
-    </Link>
   );
 }
