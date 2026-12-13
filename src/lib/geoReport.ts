@@ -7,7 +7,8 @@ export const MAX_REPORT_DISTANCE_METERS = 500;
 export const PROXIMITY_ERROR_MESSAGE = "You must be near this station to report its status";
 const PERMISSION_DENIED_MESSAGE =
   "Location access is blocked — enable it for this site in your browser settings to report status";
-const POSITION_UNAVAILABLE_MESSAGE = "Couldn't determine your location. Allow location access for this site in your browser and try again.";
+const POSITION_UNAVAILABLE_MESSAGE =
+  "Couldn't determine your location. Allow location access for this site in your browser and try again.";
 const TIMEOUT_MESSAGE = "Location request timed out. Please try again";
 const UNSUPPORTED_MESSAGE = "Your browser doesn't support location services";
 
