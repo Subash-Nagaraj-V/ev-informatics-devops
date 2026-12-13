@@ -202,11 +202,13 @@ export function sanitizeRawRecord(poi) {
   for (const key of ["UserComments", "MediaItems", "GeneralComments"]) delete out[key];
   if (out.AddressInfo) {
     out.AddressInfo = { ...out.AddressInfo };
-    for (const key of ["ContactEmail", "ContactTelephone1", "ContactTelephone2", "AccessComments"]) delete out.AddressInfo[key];
+    for (const key of ["ContactEmail", "ContactTelephone1", "ContactTelephone2", "AccessComments"])
+      delete out.AddressInfo[key];
   }
   if (out.OperatorInfo) {
     out.OperatorInfo = { ...out.OperatorInfo };
-    for (const key of ["ContactEmail", "PhonePrimaryContact", "PhoneSecondaryContact", "Comments"]) delete out.OperatorInfo[key];
+    for (const key of ["ContactEmail", "PhonePrimaryContact", "PhoneSecondaryContact", "Comments"])
+      delete out.OperatorInfo[key];
   }
   if (Array.isArray(out.Connections)) {
     out.Connections = out.Connections.map((conn) => {
@@ -250,7 +252,10 @@ export function processRawPois(rawPois) {
           mergedIds.add(target.externalId);
           // Combine connectors array, preventing exact duplicates
           for (const tc of target.connectors) {
-            const exists = base.connectors.some(bc => bc.connectorType === tc.connectorType && bc.powerRatingKW === tc.powerRatingKW);
+            const exists = base.connectors.some(
+              (bc) =>
+                bc.connectorType === tc.connectorType && bc.powerRatingKW === tc.powerRatingKW,
+            );
             if (!exists) {
               base.connectors.push(tc);
             }

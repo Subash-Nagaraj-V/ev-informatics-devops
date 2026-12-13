@@ -12,7 +12,9 @@ function resolveHistoryDays() {
   if (raw === undefined || raw.trim() === "") return DEFAULT_HISTORY_DAYS;
   const parsed = Number(raw);
   if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 365) return parsed;
-  console.warn(`Invalid HISTORY_DAYS="${raw}" (use a whole number from 1 to 365), using default ${DEFAULT_HISTORY_DAYS}`);
+  console.warn(
+    `Invalid HISTORY_DAYS="${raw}" (use a whole number from 1 to 365), using default ${DEFAULT_HISTORY_DAYS}`,
+  );
   return DEFAULT_HISTORY_DAYS;
 }
 

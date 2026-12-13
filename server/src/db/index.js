@@ -19,7 +19,9 @@ const hasOldSchema =
   tableInfo.some((col) => col.name === "connectorType" || col.name === "supportedVehicles");
 if (hasOldSchema) {
   if (process.env.ALLOW_SCHEMA_RESET === "true") {
-    console.warn("ALLOW_SCHEMA_RESET=true: dropping the old stations and status_events tables. Run `npm run seed` afterwards.");
+    console.warn(
+      "ALLOW_SCHEMA_RESET=true: dropping the old stations and status_events tables. Run `npm run seed` afterwards.",
+    );
     db.exec("DROP TABLE IF EXISTS stations");
     db.exec("DROP TABLE IF EXISTS status_events");
   } else {
