@@ -82,7 +82,9 @@ async function startServer({ dataDir, port, env = {} }) {
         () =>
           finish(
             reject,
-            new Error(`Server did not start within 15 seconds. stdout: ${stdout}\nstderr: ${stderr}`),
+            new Error(
+              `Server did not start within 15 seconds. stdout: ${stdout}\nstderr: ${stderr}`,
+            ),
           ),
         15_000,
       );
@@ -273,7 +275,10 @@ test("old-schema database prevents server startup", async () => {
   });
 
   const exitCode = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Old-schema server did not exit in time")), 15_000);
+    const timeout = setTimeout(
+      () => reject(new Error("Old-schema server did not exit in time")),
+      15_000,
+    );
     proc.once("error", (error) => {
       clearTimeout(timeout);
       reject(error);

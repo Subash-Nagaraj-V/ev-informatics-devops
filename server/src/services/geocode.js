@@ -8,7 +8,9 @@ const USER_AGENT = CONTACT_EMAIL
   ? `ev-informatics-india/1.0 (student project; contact: ${CONTACT_EMAIL})`
   : "ev-informatics-india/1.0 (student project)";
 if (!CONTACT_EMAIL) {
-  console.warn("NOMINATIM_CONTACT_EMAIL is not set. Set it so Nominatim can reach you if your usage causes problems.");
+  console.warn(
+    "NOMINATIM_CONTACT_EMAIL is not set. Set it so Nominatim can reach you if your usage causes problems.",
+  );
 }
 
 // Nominatim's policy caps public usage at ~1 request/second and asks
