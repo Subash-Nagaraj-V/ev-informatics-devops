@@ -2,12 +2,44 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Car, MapPin } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { TopNavbar } from "@/components/ev/TopNavbar";
 import { fetchMeta } from "@/lib/api";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
 });
+
+function LandingNavbar() {
+  return (
+    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:h-16 sm:px-6">
+      <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <img
+          src="/icons/icon-192.png"
+          width={32}
+          height={32}
+          alt="EV Informatics logo"
+          className="h-8 w-8 shrink-0 rounded-xl shadow-md shadow-primary/20 sm:h-9 sm:w-9"
+        />
+        <span className="hidden truncate font-display text-lg font-bold tracking-tight text-primary sm:inline">
+          EV Informatics
+        </span>
+      </Link>
+      <nav className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <Link
+          to="/map"
+          className="whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4 sm:py-2 sm:text-sm"
+        >
+          Live Map
+        </Link>
+        <Link
+          to="/planner"
+          className="whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4 sm:py-2 sm:text-sm"
+        >
+          Trip Planner
+        </Link>
+      </nav>
+    </header>
+  );
+}
 
 const PRODUCT_VIEWS = [
   {
@@ -15,20 +47,26 @@ const PRODUCT_VIEWS = [
     description:
       "Browse charging stations across India on a single map. Each listing includes its operator and connector details.",
     image: "/screens/map-desktop.jpg",
+    width: 1200,
+    height: 760,
     alt: "Live EV charging station map centered on India with real station markers.",
   },
   {
     title: "A plan that respects your range",
     description:
       "Set your vehicle range and see the route split into charging legs. The planner uses an 85% safety margin when it chooses stops.",
-    image: "/screens/planner-desktop.jpg",
-    alt: "EV trip planner showing a Vellore to Tiruchirappalli route, charging stops, and range-aware legs.",
+    image: "/screens/planner-mobile.jpg",
+    width: 390,
+    height: 844,
+    alt: "Mobile EV trip planner showing the Vellore to Tiruchirappalli route, charging stops, and trip legs.",
   },
   {
     title: "Honest about gaps",
     description:
       "When no charger is in reach, the planner flags the leg instead of hiding it. You can see which stretches exceed your vehicle's range.",
     image: "/screens/planner-gap-desktop.jpg",
+    width: 1200,
+    height: 760,
     alt: "EV route planner showing a High Risk warning and legs that exceed the vehicle range.",
   },
 ];
@@ -42,13 +80,13 @@ function LandingPage() {
   });
 
   return (
-    <div className="min-h-screen text-foreground [&_header_.text-gradient]:!text-primary [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring">
-      <TopNavbar activeView="home" />
+    <div className="min-h-screen text-foreground [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring">
+      <LandingNavbar />
 
       <main>
         <section className="px-4 pb-10 pt-6 sm:pb-16 sm:pt-12">
           <div className="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2 md:gap-10">
-            <div>
+            <div className="min-w-0">
               <h1 className="font-display text-[2rem] font-bold leading-[1.12] tracking-tight sm:text-5xl">
                 <span className="block">Find EV chargers</span>
                 <span className="block text-primary">across India and plan the trip</span>
@@ -80,11 +118,11 @@ function LandingPage() {
             </div>
 
             <img
-              src="/screens/planner-desktop.jpg"
-              width={1200}
-              height={760}
-              alt="EV Informatics trip planner with a real Vellore to Tiruchirappalli route, mapped charging stations, and trip legs."
-              className="h-auto w-full rounded-xl border border-border bg-card shadow-lg shadow-foreground/10"
+              src="/screens/hero.jpg"
+              width={1800}
+              height={800}
+              alt="Trip results for Vellore to Tiruchirappalli with range-aware route legs beside part of the live map."
+              className="h-auto w-full max-w-full min-w-0 rounded-xl border border-border bg-card shadow-lg shadow-foreground/10 md:w-[30rem] md:justify-self-end"
             />
           </div>
         </section>
@@ -157,9 +195,9 @@ function LandingPage() {
               {PRODUCT_VIEWS.map((view, index) => (
                 <article
                   key={view.title}
-                  className="grid items-center gap-5 md:grid-cols-2 md:gap-10"
+                  className="grid min-w-0 items-center gap-5 md:grid-cols-2 md:gap-10"
                 >
-                  <div className={index === 1 ? "md:order-2" : ""}>
+                  <div className={`min-w-0 ${index === 1 ? "md:order-2" : ""}`}>
                     <h3 className="font-display text-xl font-bold sm:text-2xl">{view.title}</h3>
                     <p className="mt-3 max-w-lg font-sans text-sm leading-6 text-muted-foreground sm:text-base">
                       {view.description}
@@ -167,14 +205,14 @@ function LandingPage() {
                   </div>
                   <img
                     src={view.image}
-                    width={1200}
-                    height={760}
+                    width={view.width}
+                    height={view.height}
                     alt={view.alt}
                     loading="lazy"
                     className={
                       index === 1
-                        ? "h-auto w-full rounded-xl border border-border bg-card shadow-lg shadow-foreground/10 md:order-1"
-                        : "h-auto w-full rounded-xl border border-border bg-card shadow-lg shadow-foreground/10"
+                        ? "mx-auto h-auto w-full max-w-[16.25rem] min-w-0 rounded-xl border border-border bg-card md:order-1 md:justify-self-center"
+                        : "h-auto w-full max-w-full min-w-0 rounded-xl border border-border bg-card shadow-lg shadow-foreground/10"
                     }
                   />
                 </article>

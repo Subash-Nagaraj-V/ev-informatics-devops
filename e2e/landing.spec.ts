@@ -29,7 +29,13 @@ test("landing page routes to the map and planner without runtime errors", async 
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
       .toBeGreaterThan(0);
     expect(await image.getAttribute("alt")).toBeTruthy();
+    expect(await image.getAttribute("width")).toBeTruthy();
+    expect(await image.getAttribute("height")).toBeTruthy();
   }
+  const mainImageSources = await page
+    .locator("main img")
+    .evaluateAll((images) => images.map((image) => (image as HTMLImageElement).src));
+  expect(new Set(mainImageSources).size).toBe(mainImageSources.length);
 
   await page.getByRole("link", { name: /Open live map/ }).click();
   await expect(page).toHaveURL(/\/map$/);
@@ -52,4 +58,55 @@ test("landing page routes to the map and planner without runtime errors", async 
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("landing content stays padded within tablet and desktop viewports", async ({ page }) => {
+  await gotoHydrated(page, "/");
+
+  for (const width of [768, 847, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
+
+    const images = page.locator("img");
+    for (const image of await images.all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+
+    const bounds = await page.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      images: Array.from(document.querySelectorAll("img")).map((image) => {
+        const { left, right } = image.getBoundingClientRect();
+        return { left, right };
+      }),
+      footerText: Array.from(document.querySelectorAll("footer p")).map((paragraph) => {
+        const { left, right } = paragraph.getBoundingClientRect();
+        return { left, right };
+      }),
+      horizontalPadding: Array.from(
+        document.querySelectorAll("header, main > section, footer"),
+      ).map((element) => {
+        const style = getComputedStyle(element);
+        return {
+          left: Number.parseFloat(style.paddingLeft),
+          right: Number.parseFloat(style.paddingRight),
+        };
+      }),
+    }));
+
+    expect(bounds.images.length).toBeGreaterThan(0);
+    for (const { left, right } of [...bounds.images, ...bounds.footerText]) {
+      expect(left).toBeGreaterThanOrEqual(8);
+      expect(right).toBeLessThanOrEqual(bounds.viewportWidth - 8);
+    }
+    for (const { left, right } of bounds.horizontalPadding) {
+      expect(left).toBeGreaterThanOrEqual(16);
+      expect(right).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+    }
+  }
 });

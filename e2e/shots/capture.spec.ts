@@ -30,6 +30,7 @@ async function mockGeocode(page: Page) {
 }
 
 async function waitForRealTiles(page: Page) {
+  await expect(page.getByText(/Loading map/i)).toBeHidden();
   await expect
     .poll(
       () =>
@@ -42,6 +43,7 @@ async function waitForRealTiles(page: Page) {
       { timeout: 60_000 },
     )
     .toBe(true);
+  await expect(page.getByText(/Loading map/i)).toBeHidden();
 }
 
 async function saveJpeg(page: Page, filename: string, width: number, height: number) {
@@ -79,6 +81,29 @@ async function openPlannedTrip(
   await expect(page.locator(".leaflet-container")).toBeVisible();
   await waitForRealTiles(page);
 }
+
+test("capture the high-resolution landing hero", async ({ browser }) => {
+  await mkdir(outputDirectory, { recursive: true });
+  const context = await browser.newContext({
+    baseURL: "http://localhost:8181",
+    viewport: { width: 1200, height: 920 },
+    deviceScaleFactor: 2,
+  });
+
+  try {
+    const page = await context.newPage();
+    await openPlannedTrip(page, "Vellore", "Tiruchirappalli", 1200, 920);
+    await page.screenshot({
+      path: join(outputDirectory, "hero.jpg"),
+      type: "jpeg",
+      quality: 76,
+      clip: { x: 0, y: 500, width: 900, height: 400 },
+    });
+    expect((await stat(join(outputDirectory, "hero.jpg"))).size).toBeLessThan(200_000);
+  } finally {
+    await context.close();
+  }
+});
 
 test("capture the real map and planned routes", async ({ page }) => {
   await mkdir(outputDirectory, { recursive: true });
