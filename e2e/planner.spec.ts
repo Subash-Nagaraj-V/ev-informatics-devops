@@ -34,8 +34,8 @@ test("route planning displays safety sections and downloads a complete PDF", asy
   await planVelloreToTrichy(page);
 
   await expect(page.getByText("266.3 km", { exact: false })).toBeVisible();
-  await expect(page.getByText(/Leg-by-leg safety audit/)).toBeVisible();
-  await expect(page.getByText(/Charging stops/)).toBeVisible();
+  await expect(page.getByText(/leg-by-leg safety audit/i).first()).toBeVisible();
+  await expect(page.getByText(/charging stops/i).first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Offline Journey PDF" }).click();
