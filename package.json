@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts",
     "e2e:install": "playwright install chromium"
   },
   "engines": {

@@ -1,10 +1,24 @@
 import { expect, test } from "@playwright/test";
-import { gotoHydrated, mockExternal, openCombobox } from "./helpers";
+import { collectPageErrors, gotoHydrated, mockExternal, openCombobox } from "./helpers";
 
 test("@mobile landing hero actions fit without scrolling", async ({ page }) => {
+  const errors = collectPageErrors(page);
   await gotoHydrated(page, "/");
+  await expect(
+    page.getByRole("heading", { name: "Find EV chargers across India and plan the trip" }),
+  ).toBeVisible();
+  await expect(page.getByText(/simulated live status/i)).toBeVisible();
   await expect(page.getByRole("link", { name: /Open live map/ })).toBeInViewport();
   await expect(page.getByRole("link", { name: /Plan a trip/ })).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        if (!("serviceWorker" in navigator)) return 0;
+        return (await navigator.serviceWorker.getRegistrations()).length;
+      }),
+    )
+    .toBe(0);
+  expect(errors).toEqual([]);
 });
 
 test("@mobile landing, map, and planner do not overflow horizontally", async ({ page }) => {

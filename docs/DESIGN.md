@@ -3,22 +3,29 @@
 This guide describes the existing visual conventions in `src/styles.css` and the current EV
 components. It is a reference for adding UI that looks like the rest of the application.
 
+## Landing page
+
+The landing page uses the warm paper background, dark ink, and deep-green accents. Keep the hero
+compact, put real product screenshots in simple bordered frames, and use restrained typography and
+spacing instead of decorative gradients or repeated icon cards. Feature sections should explain
+actual map and planner behavior, with responsive image/text alternation and visible focus rings.
+
 ## Palette and type
 
 The design tokens are defined in OKLCH in `src/styles.css` and exposed as Tailwind color utilities.
 The main light palette is warm off-white paper, white cards, dark green text, and a deep green
 primary.
 
-| Token | Light value | Use |
-| --- | --- | --- |
-| `background` / `paper` | `oklch(0.9728 0.0054 95.1)` | Warm page background. |
-| `foreground` | `oklch(0.2264 0.0073 145.3)` | Main dark text. |
-| `card` / `popover` | `oklch(1 0 0)` | Opaque surfaces for cards and floating UI. |
-| `primary` | `oklch(0.3815 0.0598 170.3)` | Deep green primary actions and accents. |
-| `secondary` / `muted` | `oklch(0.9437 0.0086 84.6)` | Warm, subtle surface fills. |
-| `muted-foreground` | `oklch(0.4913 0.0140 145.4)` | Supporting text. |
-| `accent` | `oklch(0.6480 0.1580 48)` | Warm orange accent. |
-| `destructive` | `oklch(0.5003 0.1821 29.5)` | Destructive/error actions. |
+| Token                  | Light value                  | Use                                        |
+| ---------------------- | ---------------------------- | ------------------------------------------ |
+| `background` / `paper` | `oklch(0.9728 0.0054 95.1)`  | Warm page background.                      |
+| `foreground`           | `oklch(0.2264 0.0073 145.3)` | Main dark text.                            |
+| `card` / `popover`     | `oklch(1 0 0)`               | Opaque surfaces for cards and floating UI. |
+| `primary`              | `oklch(0.3815 0.0598 170.3)` | Deep green primary actions and accents.    |
+| `secondary` / `muted`  | `oklch(0.9437 0.0086 84.6)`  | Warm, subtle surface fills.                |
+| `muted-foreground`     | `oklch(0.4913 0.0140 145.4)` | Supporting text.                           |
+| `accent`               | `oklch(0.6480 0.1580 48)`    | Warm orange accent.                        |
+| `destructive`          | `oklch(0.5003 0.1821 29.5)`  | Destructive/error actions.                 |
 
 The stylesheet also defines corresponding `.dark` values, but the root route does not apply the
 `.dark` class or provide a theme toggle; normal pages use the light values. Keep using the semantic
@@ -26,11 +33,11 @@ tokens rather than hard-coding colors.
 
 The status tokens are:
 
-| Status | Light token | Dark token | Usage |
-| --- | --- | --- | --- |
-| Available | `oklch(0.5285 0.1061 154.6)` | `oklch(0.75 0.18 145)` | Green marker ring, legend dot, and safe state. |
-| Charging | `oklch(0.555 0.1144 82)` | `oklch(0.78 0.17 65)` | Amber marker ring, legend dot, and caution state. |
-| Fault / Offline | `oklch(0.5489 0.1743 30.2)` | `oklch(0.68 0.22 27)` | Red marker ring, legend dot, and high-risk state. |
+| Status          | Light token                  | Dark token             | Usage                                             |
+| --------------- | ---------------------------- | ---------------------- | ------------------------------------------------- |
+| Available       | `oklch(0.5285 0.1061 154.6)` | `oklch(0.75 0.18 145)` | Green marker ring, legend dot, and safe state.    |
+| Charging        | `oklch(0.555 0.1144 82)`     | `oklch(0.78 0.17 65)`  | Amber marker ring, legend dot, and caution state. |
+| Fault / Offline | `oklch(0.5489 0.1743 30.2)`  | `oklch(0.68 0.22 27)`  | Red marker ring, legend dot, and high-risk state. |
 
 Approximate WCAG contrast ratios for the full-strength status tokens against the solid card token
 are 5.05:1 (Available), 4.81:1 (Charging), and 5.31:1 (Fault/Offline) in light mode; in the
