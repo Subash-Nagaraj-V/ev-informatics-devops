@@ -2,44 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Car, MapPin } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { TopNavbar } from "@/components/ev/TopNavbar";
 import { fetchMeta } from "@/lib/api";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
 });
-
-function LandingNavbar() {
-  return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:h-16 sm:px-6">
-      <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <img
-          src="/icons/icon-192.png"
-          width={32}
-          height={32}
-          alt="EV Informatics logo"
-          className="h-8 w-8 shrink-0 rounded-xl shadow-md shadow-primary/20 sm:h-9 sm:w-9"
-        />
-        <span className="hidden truncate font-display text-lg font-bold tracking-tight text-primary sm:inline">
-          EV Informatics
-        </span>
-      </Link>
-      <nav className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <Link
-          to="/map"
-          className="whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4 sm:py-2 sm:text-sm"
-        >
-          Live Map
-        </Link>
-        <Link
-          to="/planner"
-          className="whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4 sm:py-2 sm:text-sm"
-        >
-          Trip Planner
-        </Link>
-      </nav>
-    </header>
-  );
-}
 
 const PRODUCT_VIEWS = [
   {
@@ -81,7 +49,7 @@ function LandingPage() {
 
   return (
     <div className="min-h-screen text-foreground [&_a:focus-visible]:outline [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring">
-      <LandingNavbar />
+      <TopNavbar activeView="home" />
 
       <main>
         <section className="px-4 pb-10 pt-6 sm:pb-16 sm:pt-12">

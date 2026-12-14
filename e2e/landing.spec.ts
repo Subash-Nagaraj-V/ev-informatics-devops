@@ -6,6 +6,23 @@ test("landing page routes to the map and planner without runtime errors", async 
   await gotoHydrated(page, "/");
 
   await expect(page).toHaveTitle(/EV/);
+  const navbarLogo = page.locator("header img");
+  await expect(navbarLogo).toBeVisible();
+  await expect
+    .poll(() => navbarLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
+  const manifestResponse = await page.request.get("/manifest.webmanifest");
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = (await manifestResponse.json()) as {
+    theme_color: string;
+    icons: { sizes: string }[];
+  };
+  expect(manifest.theme_color).toBe("#F7F6F2");
+  expect(manifest.icons.map((icon) => icon.sizes)).toEqual(
+    expect.arrayContaining(["192x192", "512x512"]),
+  );
+
   await expect(
     page.getByRole("heading", { name: "Find EV chargers across India and plan the trip" }),
   ).toBeVisible();
