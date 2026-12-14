@@ -185,7 +185,19 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      {mounted && <Toaster theme="light" position="bottom-right" />}
+      {mounted && (
+        <Toaster
+          theme="light"
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              backgroundColor: "var(--card)",
+              borderColor: "var(--border)",
+              color: "var(--card-foreground)",
+            },
+          }}
+        />
+      )}
     </QueryClientProvider>
   );
 }
