@@ -375,7 +375,7 @@ function PlannerPage() {
       <div className="relative flex flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <div className="m-3 flex flex-col gap-3 md:m-4 md:mr-0 md:w-full md:max-w-md md:shrink-0 md:gap-4 md:overflow-y-auto">
           {isMobile && result && !mobileFormExpanded ? (
-            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-black/10">
+            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-foreground/5">
               <span className="min-w-0 flex-1 break-words whitespace-normal font-medium">
                 {result.start.split(",")[0].trim()} → {result.destination.split(",")[0].trim()} ·{" "}
                 {result.rangeKm} km range
@@ -400,20 +400,20 @@ function PlannerPage() {
           )}
 
           {loading && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 font-sans text-sm font-semibold text-amber-400">
+            <div className="rounded-xl border border-status-charging/30 bg-status-charging/10 px-4 py-2.5 font-sans text-sm font-semibold text-status-charging">
               Planning route…
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 font-sans text-sm font-semibold text-rose-400">
+            <div className="rounded-xl border border-status-fault/30 bg-status-fault/10 px-4 py-2.5 font-sans text-sm font-semibold text-status-fault">
               {error}
             </div>
           )}
 
           {isMobile && result && (
             <div className="flex flex-col gap-3 font-sans text-sm">
-              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-black/20">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-foreground/5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
                     <Car className="h-3.5 w-3.5" />
@@ -436,7 +436,7 @@ function PlannerPage() {
                 </div>
 
                 {result.source === "straight-line" && (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+                  <div className="flex items-start gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
                     <Info className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
                       Could not fetch actual road directions. Route suggestions and distance
@@ -508,7 +508,7 @@ function PlannerPage() {
           )}
 
           {!isMobile && result && (
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-black/20">
+            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-foreground/5">
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
                   <Car className="h-3.5 w-3.5" />
@@ -531,7 +531,7 @@ function PlannerPage() {
 
               {/* OSRM Fallback Banner */}
               {result.source === "straight-line" && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+                <div className="flex items-start gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <div>
                     Could not fetch actual road directions. Route suggestions and distance estimates
@@ -542,23 +542,23 @@ function PlannerPage() {
 
               {/* Overall Safety Banner */}
               {result.overallSafety === "fine" ? (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
-                  <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-available/30 bg-status-available/10 p-3 text-xs font-semibold text-status-available">
+                  <CheckCircle className="h-4 w-4 shrink-0 text-status-available" />
                   <span>
                     All leg distances are within safe usable range (85% battery threshold).
                   </span>
                 </div>
               ) : result.overallSafety === "caution" ? (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-status-charging" />
                   <span>
                     Caution: One or more legs exceed safe usable range ({result.safeRangeKm}km), but
                     stay within full battery range ({result.rangeKm}km).
                   </span>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-fault/30 bg-status-fault/10 p-3 text-xs font-semibold text-status-fault">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-status-fault" />
                   <span>
                     High Risk: One or more legs exceed full vehicle range ({result.rangeKm}km)!
                     Infrastructure gaps exist along this route.
@@ -572,14 +572,16 @@ function PlannerPage() {
                   Leg-by-Leg Safety Audit
                 </span>
                 {result.legs.map((leg, idx) => {
-                  let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+                  let badgeClass =
+                    "border-status-available/30 bg-status-available/10 text-status-available";
                   let labelText = "Safe Range OK";
 
                   if (leg.status === "caution") {
-                    badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+                    badgeClass =
+                      "border-status-charging/30 bg-status-charging/10 text-status-charging";
                     labelText = `+${leg.overageKm} km over safe range`;
                   } else if (leg.status === "severe") {
-                    badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+                    badgeClass = "border-status-fault/30 bg-status-fault/10 text-status-fault";
                     labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
                   }
 
@@ -641,11 +643,8 @@ function PlannerPage() {
                               : isNearby
                                 ? "Nearby "
                                 : "Inferred ";
-                            const badgeColor = isConfirmed
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                              : isNearby
-                                ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
-                                : "bg-purple-500/15 text-purple-300 border-purple-500/30";
+                            const badgeColor =
+                              "bg-secondary text-secondary-foreground border-border";
                             return (
                               <span
                                 key={tag}
@@ -716,8 +715,8 @@ function PlannerPage() {
 function SafetyBanner({ result }: { result: PlanResult }) {
   if (result.overallSafety === "fine") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
-        <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+      <div className="flex items-center gap-2 rounded-xl border border-status-available/30 bg-status-available/10 p-3 text-xs font-semibold text-status-available">
+        <CheckCircle className="h-4 w-4 shrink-0 text-status-available" />
         <span>All leg distances are within safe usable range (85% battery threshold).</span>
       </div>
     );
@@ -725,8 +724,8 @@ function SafetyBanner({ result }: { result: PlanResult }) {
 
   if (result.overallSafety === "caution") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+      <div className="flex items-center gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-status-charging" />
         <span>
           Caution: One or more legs exceed safe usable range ({result.safeRangeKm}km), but stay
           within full battery range ({result.rangeKm}km).
@@ -736,8 +735,8 @@ function SafetyBanner({ result }: { result: PlanResult }) {
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
-      <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+    <div className="flex items-center gap-2 rounded-xl border border-status-fault/30 bg-status-fault/10 p-3 text-xs font-semibold text-status-fault">
+      <ShieldAlert className="h-4 w-4 shrink-0 text-status-fault" />
       <span>
         High Risk: One or more legs exceed full vehicle range ({result.rangeKm}km)! Infrastructure
         gaps exist along this route.
@@ -750,14 +749,14 @@ function LegAuditItems({ legs }: { legs: RouteLeg[] }) {
   return (
     <>
       {legs.map((leg, idx) => {
-        let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+        let badgeClass = "border-status-available/30 bg-status-available/10 text-status-available";
         let labelText = "Safe Range OK";
 
         if (leg.status === "caution") {
-          badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+          badgeClass = "border-status-charging/30 bg-status-charging/10 text-status-charging";
           labelText = `+${leg.overageKm} km over safe range`;
         } else if (leg.status === "severe") {
-          badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+          badgeClass = "border-status-fault/30 bg-status-fault/10 text-status-fault";
           labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
         }
 
@@ -810,11 +809,7 @@ function ChargingStopItems({ stops }: { stops: JourneyStop[] }) {
                 const isNearby = tag.startsWith("nearby:");
                 const name = tag.replace(/^(onsite|nearby|inferred):/, "");
                 const prefix = isConfirmed ? "Onsite " : isNearby ? "Nearby " : "Inferred ";
-                const badgeColor = isConfirmed
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  : isNearby
-                    ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
-                    : "bg-purple-500/15 text-purple-300 border-purple-500/30";
+                const badgeColor = "bg-secondary text-secondary-foreground border-border";
                 return (
                   <span
                     key={tag}

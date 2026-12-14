@@ -74,50 +74,46 @@
 
 :root {
   --radius: 0.75rem;
-  /* Solid dark base — panels are fully opaque so they're always legible
-     over the map, other panels, or each other. */
-  --background: oklch(0.16 0.02 265);
-  --foreground: oklch(0.97 0.01 260);
-  --card: oklch(0.21 0.025 265);
-  --card-foreground: oklch(0.97 0.01 260);
-  --popover: oklch(0.19 0.025 265);
-  --popover-foreground: oklch(0.97 0.01 260);
-  --primary: oklch(0.72 0.19 290);
-  --primary-foreground: oklch(0.15 0.03 265);
-  --secondary: oklch(0.27 0.03 265);
-  --secondary-foreground: oklch(0.97 0.01 260);
-  --muted: oklch(0.25 0.02 265);
-  --muted-foreground: oklch(0.72 0.02 260);
-  --accent: oklch(0.3 0.05 275);
-  --accent-foreground: oklch(0.97 0.01 260);
-  --destructive: oklch(0.65 0.22 25);
-  --destructive-foreground: oklch(0.97 0.01 260);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.72 0.19 290 / 60%);
-  --chart-1: oklch(0.7 0.19 290);
-  --chart-2: oklch(0.75 0.15 200);
-  --chart-3: oklch(0.78 0.18 155);
-  --chart-4: oklch(0.8 0.17 75);
-  --chart-5: oklch(0.7 0.21 25);
-  --sidebar: oklch(0.2 0.04 265 / 60%);
-  --sidebar-foreground: oklch(0.97 0.01 260);
-  --sidebar-primary: oklch(0.72 0.19 290);
-  --sidebar-primary-foreground: oklch(0.15 0.03 265);
-  --sidebar-accent: oklch(0.32 0.05 265 / 60%);
-  --sidebar-accent-foreground: oklch(0.97 0.01 260);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.19 290 / 60%);
-  /* Status accents — vivid enough to read at a glance on dark glass. */
-  --status-available: oklch(0.78 0.18 155);
-  --status-charging: oklch(0.8 0.17 75);
-  --status-fault: oklch(0.7 0.21 25);
-  /* Accent chips (used by section headers, chips, hover states). */
-  --brutal-yellow: oklch(0.8 0.16 85);
-  --brutal-lime: oklch(0.78 0.18 155);
-  --brutal-hot: oklch(0.68 0.21 20);
-  --brutal-blue: oklch(0.65 0.19 280);
-  --paper: oklch(0.14 0.03 265);
+  --background: oklch(0.9728 0.0054 95.1);
+  --foreground: oklch(0.2264 0.0073 145.3);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2264 0.0073 145.3);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2264 0.0073 145.3);
+  --primary: oklch(0.3815 0.0598 170.3);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.9437 0.0086 84.6);
+  --secondary-foreground: oklch(0.2264 0.0073 145.3);
+  --muted: oklch(0.9437 0.0086 84.6);
+  --muted-foreground: oklch(0.4913 0.0140 145.4);
+  --accent: oklch(0.6480 0.1580 48);
+  --accent-foreground: oklch(0.2264 0.0073 145.3);
+  --destructive: oklch(0.5003 0.1821 29.5);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.9127 0.0084 91.5);
+  --input: oklch(0.9127 0.0084 91.5);
+  --ring: oklch(0.3815 0.0598 170.3);
+  --chart-1: oklch(0.3815 0.0598 170.3);
+  --chart-2: oklch(0.5148 0.1166 152.5);
+  --chart-3: oklch(0.4750 0.0700 230);
+  --chart-4: oklch(0.6480 0.1580 48);
+  --chart-5: oklch(0.5003 0.1821 29.5);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2264 0.0073 145.3);
+  --sidebar-primary: oklch(0.3815 0.0598 170.3);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.9437 0.0086 84.6);
+  --sidebar-accent-foreground: oklch(0.2264 0.0073 145.3);
+  --sidebar-border: oklch(0.9127 0.0084 91.5);
+  --sidebar-ring: oklch(0.3815 0.0598 170.3);
+  --status-available: oklch(0.5285 0.1061 154.6);
+  --status-charging: oklch(0.555 0.1144 82);
+  --status-fault: oklch(0.5489 0.1743 30.2);
+  --brutal-yellow: oklch(0.6480 0.1580 48);
+  --brutal-lime: oklch(0.5148 0.1166 152.5);
+  --brutal-hot: oklch(0.5003 0.1821 29.5);
+  --brutal-blue: oklch(0.4750 0.0700 230);
+  --paper: oklch(0.9728 0.0054 95.1);
 }
 
 .dark {
@@ -179,27 +175,22 @@
 }
 
 /* Solid, high-contrast panels — used by the navbar, filter bar, station
-   search, and modals. Deliberately NOT translucent: a panel floating over
-   the map (or over another panel) must always stay clearly legible instead
-   of blending into whatever is behind it. */
+   search, and modals. */
 @utility glass {
   border: 1px solid var(--color-border);
   background: var(--color-popover);
-  box-shadow: 0 8px 24px oklch(0 0 0 / 45%);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 10%);
   border-radius: 0.9rem;
 }
 
 @utility glass-sm {
   border: 1px solid var(--color-border);
   background: var(--color-popover);
-  box-shadow: 0 4px 12px oklch(0 0 0 / 35%);
+  box-shadow: 0 4px 12px oklch(0 0 0 / 8%);
   border-radius: 0.6rem;
 }
 
-/* Used by the landing page's hero headline and section titles — a soft
-   two-tone sweep across the app's own primary/available-status colors
-   rather than a generic blue-to-purple, so it stays visually tied to the
-   rest of the palette. */
+/* Used by the landing page's hero headline and section titles. */
 @utility text-gradient {
   background-image: linear-gradient(90deg, var(--color-primary), var(--color-status-available));
   background-clip: text;
@@ -232,9 +223,6 @@
     background-color: var(--color-paper);
     color: var(--color-foreground);
     font-family: var(--font-display);
-    background-image: linear-gradient(180deg, oklch(0.19 0.03 265) 0%, var(--color-paper) 420px);
-    background-attachment: fixed;
-    background-size: cover;
     overflow-x: hidden;
   }
 }
@@ -246,9 +234,9 @@
 .brutal-popup .leaflet-popup-content-wrapper {
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  box-shadow: 0 6px 20px oklch(0 0 0 / 45%);
-  background: var(--color-popover);
-  color: var(--color-foreground);
+  box-shadow: 0 6px 20px oklch(0 0 0 / 10%);
+  background: var(--color-card);
+  color: var(--color-card-foreground);
   font-family: var(--font-mono);
 }
 .brutal-popup .leaflet-popup-content {
@@ -256,20 +244,20 @@
   font-size: 0.8rem;
 }
 .brutal-popup .leaflet-popup-tip {
-  background: var(--color-popover);
+  background: var(--color-card);
   box-shadow: none;
 }
 .brutal-popup .leaflet-popup-close-button {
-  color: var(--color-foreground);
+  color: var(--color-card-foreground);
   font-family: var(--font-mono);
 }
 
 .brutal-tooltip.leaflet-tooltip {
   border: 1px solid var(--color-border);
   border-radius: 0.4rem;
-  box-shadow: 0 4px 14px oklch(0 0 0 / 40%);
-  background: var(--color-popover);
-  color: var(--color-foreground);
+  box-shadow: 0 4px 14px oklch(0 0 0 / 8%);
+  background: var(--color-card);
+  color: var(--color-card-foreground);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 700;
@@ -281,8 +269,7 @@
   display: none;
 }
 
-/* Custom station markers — a colored operator-initials badge with the live
-   status color as a ring and glowing accent, popping cleanly on dark tiles. */
+/* Custom station markers — colored operator initials with a live status ring. */
 .ev-marker-wrapper {
   background: transparent !important;
   border: none !important;
@@ -296,7 +283,7 @@
   justify-content: center;
   background: var(--badge-bg);
   border: 2px solid var(--ring-color);
-  color: #fff;
+  color: var(--color-foreground);
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 10px;
@@ -309,12 +296,11 @@
 }
 .ev-marker--selected {
   transform: scale(1.25);
-  border-color: #ffffff;
+  border-color: var(--color-card);
   border-width: 3px;
 }
 
-/* Cluster bubbles (react-leaflet-cluster / leaflet.markercluster) —
-   translucent emerald glowing circles that hint at density without obscuring geography. */
+/* Cluster bubbles (react-leaflet-cluster / leaflet.markercluster). */
 .ev-cluster-wrapper {
   background: transparent !important;
   border: none !important;
@@ -326,9 +312,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0f172a;
-  border: 2px solid #3b82f6;
-  color: #eff6ff;
+  background: #1b4d3e;
+  border: 2px solid #f7f6f2;
+  box-shadow: 0 3px 10px oklch(0 0 0 / 18%);
+  color: #ffffff;
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 13px;
@@ -338,43 +325,49 @@
   transform: scale(1.08);
 }
 
-/* Dark theme styling for Leaflet native controls */
 .leaflet-container {
-  background: #0d1117 !important;
+  background: var(--color-paper) !important;
   outline: 0;
 }
 .leaflet-bar {
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid #e4e2dc !important;
   border-radius: 0.5rem !important;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 4px 16px oklch(0 0 0 / 10%) !important;
 }
 .leaflet-bar a {
-  background-color: rgba(22, 27, 34, 0.9) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  color: #e6edf3 !important;
+  background-color: var(--color-card) !important;
+  border-bottom: 1px solid #e4e2dc !important;
+  color: var(--color-foreground) !important;
   transition:
     background-color 0.15s,
     color 0.15s;
 }
 .leaflet-bar a:hover {
-  background-color: rgba(48, 54, 61, 0.95) !important;
-  color: #33f5a8 !important;
+  background-color: var(--color-secondary) !important;
+  color: var(--color-primary) !important;
 }
 .leaflet-bar a.leaflet-disabled {
-  background-color: rgba(22, 27, 34, 0.5) !important;
-  color: #484f58 !important;
+  background-color: var(--color-muted) !important;
+  color: var(--color-muted-foreground) !important;
 }
 .leaflet-control-attribution {
-  background: rgba(13, 17, 23, 0.85) !important;
-  color: #8b949e !important;
+  background: var(--color-card) !important;
+  color: var(--color-muted-foreground) !important;
   font-family: var(--font-sans) !important;
   font-size: 10px !important;
   border-top-left-radius: 4px;
+  border: 1px solid #e4e2dc;
   padding: 2px 6px !important;
 }
 .leaflet-control-attribution a {
-  color: #7dffc4 !important;
+  color: var(--color-primary) !important;
+}
+
+.toaster [data-sonner-toast] {
+  background: var(--color-card) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-card-foreground) !important;
 }
 
 /* Radix Popover/Dialog content reverts to its animation's *start* keyframe

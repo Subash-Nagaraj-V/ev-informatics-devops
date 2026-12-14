@@ -6,10 +6,22 @@ interface Props {
 }
 
 const OPTIONS: { value: ReportedStatus; label: string; bg: string }[] = [
-  { value: "free", label: "Free", bg: "bg-emerald-500/15 hover:bg-emerald-500/25" },
-  { value: "occupied", label: "Occupied", bg: "bg-amber-500/15 hover:bg-amber-500/25" },
-  { value: "out_of_order", label: "Out of Order", bg: "bg-rose-500/15 hover:bg-rose-500/25" },
-  { value: "offline", label: "Offline", bg: "bg-sky-500/15 hover:bg-sky-500/25" },
+  {
+    value: "free",
+    label: "Free",
+    bg: "bg-status-available/10 hover:bg-status-available/20",
+  },
+  {
+    value: "occupied",
+    label: "Occupied",
+    bg: "bg-status-charging/10 hover:bg-status-charging/20",
+  },
+  {
+    value: "out_of_order",
+    label: "Out of Order",
+    bg: "bg-status-fault/10 hover:bg-status-fault/20",
+  },
+  { value: "offline", label: "Offline", bg: "bg-sky-100 hover:bg-sky-200" },
 ];
 
 export function ReportStatusButtons({ onReport, disabled }: Props) {

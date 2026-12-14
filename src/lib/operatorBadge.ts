@@ -10,20 +10,20 @@ interface OperatorBadge {
 }
 
 const CURATED: Record<string, OperatorBadge> = {
-  "Tata Power": { initials: "TP", color: "#1e40af" },
-  "Jio-bp": { initials: "JB", color: "#0d9488" },
-  "JIO BP Pulse": { initials: "JB", color: "#0d9488" },
-  Zeon: { initials: "Z", color: "#7c3aed" },
-  "Zeon Charging": { initials: "Z", color: "#7c3aed" },
-  "Ather Grid": { initials: "AG", color: "#0891b2" },
-  "Ather Grid Point": { initials: "AG", color: "#0891b2" },
-  Statiq: { initials: "ST", color: "#ea580c" },
-  Chargezone: { initials: "CZ", color: "#65a30d" },
-  ChargeMod: { initials: "CM", color: "#be185d" },
-  "Shell Recharge": { initials: "SR", color: "#ca8a04" },
-  "Charge_iN by Mahindra": { initials: "CM", color: "#dc2626" },
-  "Bolt.Earth": { initials: "BE", color: "#4338ca" },
-  Independent: { initials: "IN", color: "#52525b" },
+  "Tata Power": { initials: "TP", color: "#DBEAFE" },
+  "Jio-bp": { initials: "JB", color: "#CCFBF1" },
+  "JIO BP Pulse": { initials: "JB", color: "#CCFBF1" },
+  Zeon: { initials: "Z", color: "#EDE9FE" },
+  "Zeon Charging": { initials: "Z", color: "#EDE9FE" },
+  "Ather Grid": { initials: "AG", color: "#CFFAFE" },
+  "Ather Grid Point": { initials: "AG", color: "#CFFAFE" },
+  Statiq: { initials: "ST", color: "#FFEDD5" },
+  Chargezone: { initials: "CZ", color: "#ECFCCB" },
+  ChargeMod: { initials: "CM", color: "#FCE7F3" },
+  "Shell Recharge": { initials: "SR", color: "#FEF3C7" },
+  "Charge_iN by Mahindra": { initials: "CM", color: "#FEE2E2" },
+  "Bolt.Earth": { initials: "BE", color: "#E0E7FF" },
+  Independent: { initials: "IN", color: "#E5E7EB" },
 };
 
 function hashHue(str: string): number {
@@ -43,6 +43,6 @@ export function getOperatorBadge(operator: string): OperatorBadge {
   if (CURATED[operator]) return CURATED[operator];
   return {
     initials: genericInitials(operator),
-    color: `hsl(${hashHue(operator)}, 62%, 42%)`,
+    color: `hsl(${hashHue(operator)}, 45%, 88%)`,
   };
 }
