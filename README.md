@@ -47,6 +47,15 @@ reporting, and wait-time predictions all work out of the box.
 [DOCKER.md](DOCKER.md) for details (persistence, deploying off localhost,
 running each image individually).
 
+## End-to-end tests
+
+Run `npm run e2e:install` once to install Chromium, then `npm run e2e` to run the end-to-end suite. Use `npx playwright show-report` to view the report.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Design system](docs/DESIGN.md)
+
 ## What's real vs. simulated
 
 - **Real:** station names, operators, connector types, power ratings,
