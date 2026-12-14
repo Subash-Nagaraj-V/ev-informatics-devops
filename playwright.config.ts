@@ -7,6 +7,7 @@ const e2eDataDir = join(tmpdir(), "ev-informatics-e2e");
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "**/shots/**",
   globalSetup: "./e2e/global-setup.ts",
   timeout: 30_000,
   retries: env.CI ? 1 : 0,
