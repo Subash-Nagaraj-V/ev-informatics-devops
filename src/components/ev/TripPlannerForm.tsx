@@ -49,7 +49,7 @@ export function TripPlannerForm({ onPlan, loading, initialStart, initialDestinat
   };
 
   return (
-    <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-lg shadow-black/20">
+    <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-lg shadow-foreground/5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="inline-block rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-sans text-xs font-semibold uppercase tracking-wide text-primary">
           Trip Planner · India

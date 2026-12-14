@@ -46,10 +46,10 @@ interface Props {
 }
 
 const STATUS_COLOR: Record<StationStatus, string> = {
-  Available: "#22c55e",
-  Charging: "#f59e0b",
-  Fault: "#ef4444",
-  Offline: "#ef4444",
+  Available: "var(--status-available)",
+  Charging: "var(--status-charging)",
+  Fault: "var(--status-fault)",
+  Offline: "var(--status-fault)",
 };
 
 function buildStationIcon(L: typeof LeafletNS, station: Station, isSelected: boolean) {
@@ -374,7 +374,7 @@ function MapInner({
                 {
                   style: {
                     color: "transparent",
-                    fillColor: basemap === "street" ? "#e5e7eb" : "#242424",
+                    fillColor: basemap === "street" ? "#E4E2DC" : "#242424",
                     fillOpacity: basemap === "street" ? 0.7 : 0.9,
                     weight: 0,
                     interactive: false,
@@ -416,7 +416,7 @@ function MapInner({
           <Polyline
             positions={routeCoordinates}
             pathOptions={{
-              color: "#3b82f6", // Clean solid blue
+              color: "#1B4D3E",
               weight: 5,
               opacity: 0.8,
             }}
@@ -429,9 +429,9 @@ function MapInner({
               center={[endpoints.start.lat, endpoints.start.lng]}
               radius={8}
               pathOptions={{
-                color: "#7e22ce",
+                color: "#1B4D3E",
                 weight: 2,
-                fillColor: "#9333ea",
+                fillColor: "#1B4D3E",
                 fillOpacity: 1,
               }}
             >
@@ -441,9 +441,9 @@ function MapInner({
               center={[endpoints.end.lat, endpoints.end.lng]}
               radius={8}
               pathOptions={{
-                color: "#be185d",
+                color: "#B4501B",
                 weight: 2,
-                fillColor: "#db2777",
+                fillColor: "#B4501B",
                 fillOpacity: 1,
               }}
             >
@@ -458,9 +458,9 @@ function MapInner({
             center={[stop.lat, stop.lng]}
             radius={8}
             pathOptions={{
-              color: "#ca8a04",
+              color: "#946B00",
               weight: 2,
-              fillColor: "#eab308",
+              fillColor: "#D9A21B",
               fillOpacity: 1,
             }}
           >
