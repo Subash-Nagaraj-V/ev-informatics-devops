@@ -52,7 +52,7 @@ export interface JourneyPdfInput {
 }
 
 const CANVAS_WIDTH = 900;
-const CANVAS_HEIGHT = 560;
+const CANVAS_HEIGHT = 476;
 const MAP_BG_COLOR = "#F4F2EC";
 const TEXT_COLOR = "#1A1D1A";
 const MUTED_COLOR = "#5C635C";
@@ -335,6 +335,71 @@ function sanitizeFilename(text: string): string {
   return text.replace(/[^\w.-]+/g, "_").slice(0, 60);
 }
 
+interface PdfLogo {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+async function loadPdfLogo(): Promise<PdfLogo | null> {
+  let blobUrl: string | undefined;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 3000);
+
+  try {
+    const response = await fetch("/logo-mark.svg", { signal: controller.signal });
+    if (!response.ok) throw new Error(`Logo request failed with status ${response.status}`);
+
+    const svgText = await response.text();
+    const root = svgText.match(/<svg\b([^>]*)>/i);
+    const viewBox = root?.[1].match(/\bviewBox\s*=\s*(["'])(.*?)\1/i)?.[2];
+    if (!root || !viewBox) throw new Error("Logo SVG is missing its root viewBox");
+
+    const [, , viewBoxWidth, viewBoxHeight] = viewBox.trim().split(/[\s,]+/).map(Number);
+    if (
+      !Number.isFinite(viewBoxWidth) ||
+      !Number.isFinite(viewBoxHeight) ||
+      viewBoxWidth <= 0 ||
+      viewBoxHeight <= 0
+    ) {
+      throw new Error("Logo SVG has an invalid viewBox");
+    }
+
+    const sizedSvg = svgText.replace(/<svg\b([^>]*)>/i, (_match, attributes: string) => {
+      const withoutDimensions = attributes.replace(
+        /\s+(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+        "",
+      );
+      return `<svg${withoutDimensions} width="${viewBoxWidth}px" height="${viewBoxHeight}px">`;
+    });
+    blobUrl = URL.createObjectURL(new Blob([sizedSvg], { type: "image/svg+xml" }));
+
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Logo SVG could not be decoded"));
+      image.src = blobUrl!;
+    });
+
+    const height = (12 * 72) / 25.4;
+    const width = (height * viewBoxWidth) / viewBoxHeight;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * 3);
+    canvas.height = Math.round(height * 3);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Logo canvas context is unavailable");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    return { dataUrl: canvas.toDataURL("image/png"), width, height };
+  } catch (error) {
+    console.warn("Could not include the optional journey PDF logo.", error);
+    return null;
+  } finally {
+    window.clearTimeout(timeoutId);
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+  }
+}
+
 export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> {
   const { default: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ unit: "pt", format: "a4" });
@@ -344,22 +409,24 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   const marginTop = 34;
   const contentWidth = pageWidth - marginX * 2;
   const contentBottom = pageHeight - 55;
-  let y = marginTop;
+  const logo = await loadPdfLogo();
+  const titleX = marginX + (logo ? logo.width + 10 : 0);
+  const titleWidth = pageWidth - marginX - titleX;
+  if (logo) doc.addImage(logo.dataUrl, "PNG", marginX, marginTop, logo.width, logo.height);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(22);
   doc.setTextColor(26, 29, 26);
-  doc.text("EV Journey Plan", marginX, y + 20);
-  y += 32;
+  doc.text("EV Journey Plan", titleX, marginTop + 20);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10.5);
   const routeLines = doc.splitTextToSize(
     `From: ${input.start} -> To: ${input.destination}`,
-    contentWidth,
+    titleWidth,
   );
-  doc.text(routeLines, marginX, y);
-  y += routeLines.length * 13 + 8;
+  doc.text(routeLines, titleX, marginTop + 39);
+  let y = marginTop + Math.max(logo?.height ?? 0, 39 + routeLines.length * 13) + 8;
 
   const stats = [
     { label: "Distance", value: `${input.distanceKm.toFixed(1)} km` },
@@ -401,6 +468,24 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   });
   y += statHeight + 10;
 
+  if (!input.routeFullyCovered) {
+    const warning =
+      `Warning: a ${input.rangeKm} km range needs roughly ${input.stopsNeeded} charging stop(s) ` +
+      `to cover this ${input.distanceKm.toFixed(1)} km trip. The ${input.stops.length} stop(s) ` +
+      "listed are not enough to complete it, so this trip may not be practical at this range.";
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    const warningLines = doc.splitTextToSize(warning, contentWidth - 16);
+    const warningHeight = warningLines.length * 11 + 16;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(180, 80, 27);
+    doc.setLineWidth(1);
+    doc.rect(marginX, y, contentWidth, warningHeight, "FD");
+    doc.setTextColor(180, 80, 27);
+    doc.text(warningLines, marginX + 8, y + 13);
+    y += warningHeight + 8;
+  }
+
   const drawNote = (text: string) => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
@@ -413,11 +498,6 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   if (input.source === "straight-line") {
     drawNote(
       "Live routing was unreachable when this was generated. Distance and duration are straight-line estimates, not turn-by-turn driving directions.",
-    );
-  }
-  if (!input.routeFullyCovered) {
-    drawNote(
-      `A ${input.rangeKm} km range needs roughly ${input.stopsNeeded} charging stop(s) to cover this ${Math.round(input.distanceKm)} km trip. The ${input.stops.length} stop(s) listed below are not enough to complete it.`,
     );
   }
 
@@ -517,8 +597,10 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
     y += cardHeight + 9;
   });
 
-  const footer =
-    "Generated by EV Informatics. Status data is simulated unless reported by a driver. Station data (c) Open Charge Map (CC BY 4.0), map data (c) OpenStreetMap contributors.";
+  const footerLine1 =
+    "Generated by EV Informatics. Status data is simulated unless reported by a driver.";
+  const footerLine2 =
+    "Station data © Open Charge Map (CC BY 4.0). Map data © OpenStreetMap contributors.";
   const totalPages = doc.getNumberOfPages();
   for (let page = 1; page <= totalPages; page++) {
     doc.setPage(page);
@@ -526,11 +608,10 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
     doc.setFontSize(6.4);
     doc.setTextColor(92, 99, 92);
     const pageLabel = `Page ${page} of ${totalPages}`;
-    const footerWidth = pageWidth - marginX * 2 - doc.getTextWidth(pageLabel) - 12;
-    const footerLines = doc.splitTextToSize(footer, footerWidth);
-    const footerY = pageHeight - 22 - (footerLines.length - 1) * 7.5;
-    doc.text(footerLines, marginX, footerY);
+    const footerY = pageHeight - 27;
+    doc.text(footerLine1, marginX, footerY);
     doc.text(pageLabel, pageWidth - marginX, footerY, { align: "right" });
+    doc.text(footerLine2, marginX, footerY + 9);
   }
 
   const filename = `journey_${sanitizeFilename(input.start)}_to_${sanitizeFilename(input.destination)}.pdf`;
