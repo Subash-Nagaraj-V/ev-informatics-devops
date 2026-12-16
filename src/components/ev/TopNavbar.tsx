@@ -11,12 +11,12 @@ export function TopNavbar({ activeView }: Props) {
       <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
         <img
           src="/logo-mark.svg"
-          width={32}
-          height={32}
-          alt="EV Informatics map pin logo"
-          className="h-8 w-8 shrink-0 sm:h-9 sm:w-9"
+          width={58}
+          height={34}
+          alt="EV Informatics logo"
+          className="h-[34px] w-[58px] shrink-0"
         />
-        <span className="truncate font-display text-sm font-bold tracking-tight text-primary sm:text-lg">
+        <span className="hidden truncate font-display text-sm font-bold tracking-tight text-primary sm:inline sm:text-lg">
           EV Informatics
         </span>
       </Link>

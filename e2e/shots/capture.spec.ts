@@ -105,6 +105,78 @@ test("capture the high-resolution landing hero", async ({ browser }) => {
   }
 });
 
+test("generate the social preview image", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 630 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(async () => {
+    await document.fonts.load('700 62px "Space Grotesk"');
+    await document.fonts.ready;
+  });
+  await page.addStyleTag({
+    content: `
+      html, body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+      }
+      #social-card {
+        box-sizing: border-box;
+        width: 1200px;
+        height: 630px;
+        padding: 48px;
+        display: grid;
+        grid-template-columns: 590px 1fr;
+        align-items: center;
+        background: #F7F6F2;
+        color: #1B4D3E;
+      }
+      #social-card img {
+        display: block;
+        width: 590px;
+        height: auto;
+      }
+      #social-copy {
+        padding-left: 20px;
+        font-family: "Space Grotesk", sans-serif;
+      }
+      #social-copy h1 {
+        margin: 0 0 24px;
+        font-size: 62px;
+        font-weight: 700;
+        line-height: 1.04;
+        letter-spacing: -0.05em;
+      }
+      #social-copy p {
+        margin: 0;
+        color: #3D4F46;
+        font-size: 30px;
+        line-height: 1.3;
+      }
+    `,
+  });
+  await page.locator("body").evaluate((body) => {
+    body.innerHTML = `
+      <main id="social-card">
+        <img src="/logo-mark.svg" width="590" height="347" alt="EV Informatics logo" />
+        <div id="social-copy">
+          <h1>EV Informatics</h1>
+          <p>Find EV chargers across India and plan the trip</p>
+        </div>
+      </main>
+    `;
+  });
+  await expect
+    .poll(() =>
+      page.locator("#social-card img").evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.locator("#social-card").screenshot({
+    path: join(process.cwd(), "public", "og-image.png"),
+    type: "png",
+  });
+});
+
 test("capture the real map and planned routes", async ({ page }) => {
   await mkdir(outputDirectory, { recursive: true });
 

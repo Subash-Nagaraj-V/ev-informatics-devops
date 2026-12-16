@@ -8,6 +8,7 @@ test("landing page routes to the map and planner without runtime errors", async 
   await expect(page).toHaveTitle(/EV/);
   const navbarLogo = page.locator("header img");
   await expect(navbarLogo).toBeVisible();
+  await expect(navbarLogo).toHaveAttribute("alt", "EV Informatics logo");
   await expect
     .poll(() => navbarLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
@@ -16,12 +17,29 @@ test("landing page routes to the map and planner without runtime errors", async 
   expect(manifestResponse.ok()).toBe(true);
   const manifest = (await manifestResponse.json()) as {
     theme_color: string;
-    icons: { sizes: string }[];
+    icons: { src: string; sizes: string }[];
   };
   expect(manifest.theme_color).toBe("#F7F6F2");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(
     expect.arrayContaining(["192x192", "512x512"]),
   );
+
+  const headAssetUrls = await page
+    .locator('head link[rel="icon"], head link[rel="apple-touch-icon"], head link[rel="manifest"]')
+    .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+  const manifestIconUrls = manifest.icons.map((icon) => new URL(icon.src, page.url()).href);
+  for (const url of [...headAssetUrls, ...manifestIconUrls]) {
+    expect((await page.request.get(url)).status()).toBe(200);
+  }
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    "/og-image.png",
+  );
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+    "content",
+    "/og-image.png",
+  );
+  await expect(page.locator('meta[name="twitter:site"]')).toHaveCount(0);
 
   await expect(
     page.getByRole("heading", { name: "Find EV chargers across India and plan the trip" }),
@@ -31,6 +49,7 @@ test("landing page routes to the map and planner without runtime errors", async 
   await expect(page.getByRole("heading", { name: "Honest about gaps" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open live map/ })).toBeInViewport();
   await expect(page.getByRole("link", { name: /Plan a trip/ })).toBeInViewport();
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
