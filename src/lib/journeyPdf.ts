@@ -53,13 +53,15 @@ export interface JourneyPdfInput {
 
 const CANVAS_WIDTH = 900;
 const CANVAS_HEIGHT = 560;
-const BG_COLOR = "#0f1220";
-const LABEL_TEXT_COLOR = "#f8fafc";
+const MAP_BG_COLOR = "#F4F2EC";
+const TEXT_COLOR = "#1A1D1A";
+const MUTED_COLOR = "#5C635C";
+const BORDER_COLOR = "#E4E2DC";
 
 const MARKER_COLOR = {
-  source: "#7c3aed",
-  destination: "#db2777",
-  stop: "#facc15",
+  source: "#1B4D3E",
+  destination: "#B4501B",
+  stop: "#D9A21B",
 } as const;
 
 /** First comma-separated segment of a full "City, District, State" label —
@@ -78,45 +80,6 @@ function truncateToWidth(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return `${truncated}…`;
 }
 
-function drawDiamondMarker(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  color: string,
-  size = 14,
-) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - size);
-  ctx.lineTo(x + size, y);
-  ctx.lineTo(x, y + size);
-  ctx.lineTo(x - size, y);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = BG_COLOR;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-}
-
-function drawTriangleMarker(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  color: string,
-  size = 15,
-) {
-  ctx.beginPath();
-  ctx.moveTo(x, y + size); // point faces down, like a map pin
-  ctx.lineTo(x - size, y - size * 0.7);
-  ctx.lineTo(x + size, y - size * 0.7);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = BG_COLOR;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-}
-
 function drawCircleMarker(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -129,12 +92,12 @@ function drawCircleMarker(
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.strokeStyle = BG_COLOR;
+  ctx.strokeStyle = "#FFFFFF";
   ctx.lineWidth = 2.5;
   ctx.stroke();
   if (label) {
-    ctx.fillStyle = BG_COLOR;
-    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = TEXT_COLOR;
+    ctx.font = "bold 12px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, x, y + 1);
@@ -173,20 +136,16 @@ function markerClearanceRect(x: number, y: number, size: number): Rect {
   return { x: x - radius, y: y - radius, w: radius * 2, h: radius * 2 };
 }
 
-/** Draws a "Source: X" / "Destination: X" / "Stop N: X" text callout next
- * to a marker, in a filled box so it stays legible over the route line or
- * background grid. Nudges itself clear of the legend box if the two would
- * otherwise overlap. */
+/** Draws a marker callout and nudges it clear of the legend when needed. */
 function drawLabelCallout(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   text: string,
-  accentColor: string,
   anchor: "above" | "below",
   legendRect: Rect,
 ) {
-  ctx.font = "bold 12px monospace";
+  ctx.font = "12px Arial";
   const clipped = truncateToWidth(ctx, text, 220);
   const textWidth = ctx.measureText(clipped).width;
   const paddingX = 7;
@@ -210,13 +169,13 @@ function drawLabelCallout(
     }
   }
 
-  ctx.fillStyle = "rgba(10,12,22,0.92)";
+  ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(box.x, box.y, box.w, box.h);
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = TEXT_COLOR;
+  ctx.lineWidth = 0.8;
   ctx.strokeRect(box.x, box.y, box.w, box.h);
 
-  ctx.fillStyle = LABEL_TEXT_COLOR;
+  ctx.fillStyle = TEXT_COLOR;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(clipped, box.x + box.w / 2, box.y + box.h / 2 + 1);
@@ -224,9 +183,9 @@ function drawLabelCallout(
 
 function drawLegend(ctx: CanvasRenderingContext2D, legendRect: Rect) {
   const items: { draw: (x: number, y: number) => void; text: string }[] = [
-    { draw: (x, y) => drawDiamondMarker(ctx, x, y, MARKER_COLOR.source, 8), text: "Source" },
+    { draw: (x, y) => drawCircleMarker(ctx, x, y, MARKER_COLOR.source, "", 8), text: "Source" },
     {
-      draw: (x, y) => drawTriangleMarker(ctx, x, y, MARKER_COLOR.destination, 9),
+      draw: (x, y) => drawCircleMarker(ctx, x, y, MARKER_COLOR.destination, "", 8),
       text: "Destination",
     },
     {
@@ -235,9 +194,9 @@ function drawLegend(ctx: CanvasRenderingContext2D, legendRect: Rect) {
     },
   ];
 
-  ctx.fillStyle = "rgba(10,12,22,0.88)";
+  ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(legendRect.x, legendRect.y, legendRect.w, legendRect.h);
-  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  ctx.strokeStyle = BORDER_COLOR;
   ctx.lineWidth = 1;
   ctx.strokeRect(legendRect.x, legendRect.y, legendRect.w, legendRect.h);
 
@@ -245,8 +204,8 @@ function drawLegend(ctx: CanvasRenderingContext2D, legendRect: Rect) {
     const iy = legendRect.y + 15 + i * LEGEND_ROW_HEIGHT;
     const ix = legendRect.x + 18;
     item.draw(ix, iy);
-    ctx.fillStyle = "#e5e7eb";
-    ctx.font = "11px monospace";
+    ctx.fillStyle = TEXT_COLOR;
+    ctx.font = "11px Arial";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(item.text, ix + 20, iy + 1);
@@ -260,7 +219,7 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
-  ctx.fillStyle = BG_COLOR;
+  ctx.fillStyle = MAP_BG_COLOR;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   const points: [number, number][] = [
@@ -320,7 +279,7 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
       (candidate) => !markerRects.some((marker) => rectsOverlap(candidate, marker)),
     ) ?? BOTTOM_LEFT_LEGEND_RECT;
 
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.strokeStyle = BORDER_COLOR;
   ctx.lineWidth = 1;
   for (let i = 0; i <= 8; i++) {
     const x = margin + (i / 8) * w;
@@ -336,8 +295,8 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
   }
 
   if (input.routeCoordinates.length > 1) {
-    ctx.strokeStyle = "#3b82f6";
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1B4D3E";
+    ctx.lineWidth = 4.2;
     ctx.lineJoin = "round";
     ctx.beginPath();
     input.routeCoordinates.forEach((p, i) => {
@@ -348,24 +307,15 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     ctx.stroke();
   }
 
-  drawDiamondMarker(ctx, sx, sy, MARKER_COLOR.source);
-  drawLabelCallout(
-    ctx,
-    sx,
-    sy,
-    `Source: ${primaryName(input.start)}`,
-    MARKER_COLOR.source,
-    "above",
-    legendRect,
-  );
+  drawCircleMarker(ctx, sx, sy, MARKER_COLOR.source, "");
+  drawLabelCallout(ctx, sx, sy, `Source: ${primaryName(input.start)}`, "above", legendRect);
 
-  drawTriangleMarker(ctx, dx, dy, MARKER_COLOR.destination);
+  drawCircleMarker(ctx, dx, dy, MARKER_COLOR.destination, "");
   drawLabelCallout(
     ctx,
     dx,
     dy,
     `Destination: ${primaryName(input.destination)}`,
-    MARKER_COLOR.destination,
     "below",
     legendRect,
   );
@@ -373,12 +323,12 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
   input.stops.forEach((s, i) => {
     const [x, y] = stopPositions[i];
     drawCircleMarker(ctx, x, y, MARKER_COLOR.stop, String(i + 1));
-    drawLabelCallout(ctx, x, y, `Stop ${i + 1}: ${s.name}`, MARKER_COLOR.stop, "above", legendRect);
+    drawLabelCallout(ctx, x, y, `Stop ${i + 1}: ${s.name}`, "above", legendRect);
   });
 
   drawLegend(ctx, legendRect);
 
-  return canvas.toDataURL("image/png");
+  return canvas.toDataURL("image/jpeg", 0.86);
 }
 
 function sanitizeFilename(text: string): string {
@@ -389,129 +339,199 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   const { default: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const marginX = 40;
-  let y = 50;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 38;
+  const marginTop = 34;
+  const contentWidth = pageWidth - marginX * 2;
+  const contentBottom = pageHeight - 55;
+  let y = marginTop;
 
-  doc.setFont("courier", "bold");
-  doc.setFontSize(20);
-  doc.text("EV JOURNEY PLAN", marginX, y);
-  y += 22;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(26, 29, 26);
+  doc.text("EV Journey Plan", marginX, y + 20);
+  y += 32;
 
-  doc.setFont("courier", "normal");
-  doc.setFontSize(12);
-  doc.text(`From: ${input.start}    To: ${input.destination}`, marginX, y);
-  y += 18;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10.5);
+  const routeLines = doc.splitTextToSize(
+    `From: ${input.start} -> To: ${input.destination}`,
+    contentWidth,
+  );
+  doc.text(routeLines, marginX, y);
+  y += routeLines.length * 13 + 8;
 
-  doc.setFontSize(9);
-  doc.setTextColor(120);
-  doc.text("Generated offline for areas with no internet connectivity", marginX, y);
-  doc.setTextColor(0);
-  y += 20;
+  const stats = [
+    { label: "Distance", value: `${input.distanceKm.toFixed(1)} km` },
+    { label: "Est. driving time", value: formatDuration(input.durationMin) },
+    { label: "EV range", value: `${input.rangeKm} km` },
+    { label: "Charging stops", value: `${input.stops.length} shown` },
+  ];
+  const statGap = 6;
+  const statWidth = (contentWidth - statGap * (stats.length - 1)) / stats.length;
+  const statLayouts = stats.map((stat) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    const labelLines = doc.splitTextToSize(stat.label, statWidth - 14);
+    doc.setFontSize(9.5);
+    const valueLines = doc.splitTextToSize(stat.value, statWidth - 14);
+    return { labelLines, valueLines };
+  });
+  const statHeight =
+    14 +
+    Math.max(...statLayouts.map((stat) => stat.labelLines.length)) * 9 +
+    4 +
+    Math.max(...statLayouts.map((stat) => stat.valueLines.length)) * 11 +
+    8;
+
+  stats.forEach((stat, index) => {
+    const x = marginX + index * (statWidth + statGap);
+    const layout = statLayouts[index];
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(228, 226, 220);
+    doc.setLineWidth(0.75);
+    doc.rect(x, y, statWidth, statHeight, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(92, 99, 92);
+    doc.text(layout.labelLines, x + 7, y + 12);
+    doc.setFontSize(9.5);
+    doc.setTextColor(26, 29, 26);
+    doc.text(layout.valueLines, x + 7, y + 14 + layout.labelLines.length * 9 + 9);
+  });
+  y += statHeight + 10;
+
+  const drawNote = (text: string) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(92, 99, 92);
+    const lines = doc.splitTextToSize(text, contentWidth);
+    doc.text(lines, marginX, y);
+    y += lines.length * 11 + 5;
+  };
 
   if (input.source === "straight-line") {
-    doc.setFont("courier", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(180, 120, 0);
-    const noteLines = doc.splitTextToSize(
-      "Note: live routing was unreachable when this was generated - distance and duration below are a straight-line estimate, not turn-by-turn driving directions.",
-      pageWidth - marginX * 2,
+    drawNote(
+      "Live routing was unreachable when this was generated. Distance and duration are straight-line estimates, not turn-by-turn driving directions.",
     );
-    doc.text(noteLines, marginX, y);
-    y += noteLines.length * 12 + 6;
-    doc.setTextColor(0);
   }
-
-  doc.setFont("courier", "bold");
-  doc.setFontSize(11);
-  doc.text(
-    `Total distance: ${input.distanceKm.toFixed(1)} km | Est. driving time: ${formatDuration(input.durationMin)}`,
-    marginX,
-    y,
-  );
-  y += 14;
-  doc.text(`Charging stops shown: ${input.stops.length}`, marginX, y);
-  y += 16;
-  doc.setFont("courier", "normal");
-  doc.setFontSize(10);
-  doc.text(`EV range: ${input.rangeKm} km`, marginX, y);
-  y += 18;
-
   if (!input.routeFullyCovered) {
-    doc.setFont("courier", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(180, 120, 0);
-    const warnLines = doc.splitTextToSize(
-      `Note: a ${input.rangeKm}km range needs roughly ${input.stopsNeeded} charging stop(s) to cover this ${Math.round(input.distanceKm)}km trip — the ${input.stops.length} stop(s) listed below aren't enough to complete it. This trip may not be practical at this range.`,
-      pageWidth - marginX * 2,
+    drawNote(
+      `A ${input.rangeKm} km range needs roughly ${input.stopsNeeded} charging stop(s) to cover this ${Math.round(input.distanceKm)} km trip. The ${input.stops.length} stop(s) listed below are not enough to complete it.`,
     );
-    doc.text(warnLines, marginX, y);
-    y += warnLines.length * 12 + 6;
-    doc.setTextColor(0);
   }
 
   const mapDataUrl = drawRouteSnapshot(input);
   if (mapDataUrl) {
-    const imgWidth = pageWidth - marginX * 2;
+    const imgWidth = contentWidth;
     const imgHeight = (imgWidth * CANVAS_HEIGHT) / CANVAS_WIDTH;
-    doc.addImage(mapDataUrl, "PNG", marginX, y, imgWidth, imgHeight);
+    if (y + imgHeight > contentBottom) {
+      doc.addPage();
+      y = marginTop;
+    }
+    doc.setFillColor(244, 242, 236);
+    doc.rect(marginX, y, imgWidth, imgHeight, "F");
+    doc.addImage(mapDataUrl, "JPEG", marginX, y, imgWidth, imgHeight);
+    doc.setDrawColor(228, 226, 220);
+    doc.setLineWidth(0.75);
+    doc.rect(marginX, y, imgWidth, imgHeight, "D");
     y += imgHeight + 20;
   }
 
-  doc.setFont("courier", "bold");
+  if (y + 22 > contentBottom) {
+    doc.addPage();
+    y = marginTop;
+  }
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
-  doc.text("CHARGING STOPS", marginX, y);
-  y += 8;
-  doc.setLineWidth(1);
+  doc.setTextColor(26, 29, 26);
+  doc.text("Charging stops", marginX, y);
+  y += 7;
+  doc.setDrawColor(228, 226, 220);
+  doc.setLineWidth(0.75);
   doc.line(marginX, y, pageWidth - marginX, y);
-  y += 18;
+  y += 14;
 
-  const pageHeight = doc.internal.pageSize.getHeight();
   input.stops.forEach((stop, i) => {
-    const blockHeight = 91;
-    if (y + blockHeight > pageHeight - 40) {
-      doc.addPage();
-      y = 50;
-    }
-
-    doc.setFont("courier", "bold");
-    doc.setFontSize(11);
-    doc.text(`${i + 1}. ${stop.name}`, marginX, y);
-    y += 15;
-
-    doc.setFont("courier", "normal");
-    doc.setFontSize(9.5);
-    doc.text(`Operator: ${stop.operator}`, marginX + 12, y);
-    y += 13;
-
     const connStr =
       stop.connectors && stop.connectors.length > 0
         ? stop.connectors.map((c) => `${c.connectorType} (${c.powerRatingKW}kW)`).join(", ")
         : `${stop.connectorType || "Unknown"} (${stop.powerRatingKW || 22}kW)`;
-    doc.text(`Connectors: ${connStr}`, marginX + 12, y);
-    y += 13;
+    const amenities =
+      stop.amenityTags && stop.amenityTags.length > 0
+        ? stop.amenityTags.map((tag) => tag.replace(/^(onsite|nearby|inferred):/, "")).join(", ")
+        : "None listed";
+    const fields = [
+      { text: `${i + 1}. ${stop.name}`, fontSize: 10.5, bold: true },
+      { text: `Operator: ${stop.operator}`, fontSize: 8.5, bold: false },
+      { text: `Connectors: ${connStr}`, fontSize: 8.5, bold: false },
+      { text: `Amenities: ${amenities}`, fontSize: 8.5, bold: false },
+      {
+        text: `Coordinates: ${stop.lat.toFixed(6)}, ${stop.lng.toFixed(6)}`,
+        fontSize: 8.5,
+        bold: false,
+      },
+      {
+        text: `Status at time of planning: ${stop.currentStatus}`,
+        fontSize: 8.5,
+        bold: false,
+      },
+      {
+        text: `Predicted wait: ${stop.estimatedWaitMinutes != null ? formatDuration(stop.estimatedWaitMinutes) : "unknown"}`,
+        fontSize: 8.5,
+        bold: false,
+      },
+    ];
+    const cardPadding = 10;
+    const textWidth = contentWidth - cardPadding * 2;
+    const layouts = fields.map((field) => {
+      doc.setFont("helvetica", field.bold ? "bold" : "normal");
+      doc.setFontSize(field.fontSize);
+      return {
+        ...field,
+        lines: doc.splitTextToSize(field.text, textWidth),
+      };
+    });
+    const cardHeight =
+      cardPadding * 2 +
+      layouts.reduce((height, field) => height + field.lines.length * field.fontSize * 1.3, 0);
 
-    if (stop.amenityTags && stop.amenityTags.length > 0) {
-      const amenitiesStr = stop.amenityTags
-        .map((t) => t.replace(/^(onsite|nearby|inferred):/, ""))
-        .join(", ");
-      doc.text(`Amenities: ${amenitiesStr}`, marginX + 12, y);
-      y += 13;
+    if (y + cardHeight > contentBottom) {
+      doc.addPage();
+      y = marginTop;
     }
-    doc.text(`Coordinates: ${stop.lat.toFixed(6)}, ${stop.lng.toFixed(6)}`, marginX + 12, y);
-    y += 13;
-    doc.text(`Status at time of planning: ${stop.currentStatus}`, marginX + 12, y);
-    y += 13;
-    doc.text(
-      `Predicted wait: ${stop.estimatedWaitMinutes != null ? formatDuration(stop.estimatedWaitMinutes) : "unknown"}`,
-      marginX + 12,
-      y,
-    );
-    y += 16;
-    doc.setDrawColor(200);
-    doc.line(marginX, y, pageWidth - marginX, y);
-    doc.setDrawColor(0);
-    y += 14;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(228, 226, 220);
+    doc.setLineWidth(0.75);
+    doc.rect(marginX, y, contentWidth, cardHeight, "FD");
+
+    let textY = y + cardPadding;
+    layouts.forEach((field) => {
+      doc.setFont("helvetica", field.bold ? "bold" : "normal");
+      doc.setFontSize(field.fontSize);
+      doc.setTextColor(26, 29, 26);
+      textY += field.fontSize;
+      doc.text(field.lines, marginX + cardPadding, textY);
+      textY += field.lines.length * field.fontSize * 1.3 - field.fontSize;
+    });
+    y += cardHeight + 9;
   });
+
+  const footer =
+    "Generated by EV Informatics. Status data is simulated unless reported by a driver. Station data (c) Open Charge Map (CC BY 4.0), map data (c) OpenStreetMap contributors.";
+  const totalPages = doc.getNumberOfPages();
+  for (let page = 1; page <= totalPages; page++) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.4);
+    doc.setTextColor(92, 99, 92);
+    const pageLabel = `Page ${page} of ${totalPages}`;
+    const footerWidth = pageWidth - marginX * 2 - doc.getTextWidth(pageLabel) - 12;
+    const footerLines = doc.splitTextToSize(footer, footerWidth);
+    const footerY = pageHeight - 22 - (footerLines.length - 1) * 7.5;
+    doc.text(footerLines, marginX, footerY);
+    doc.text(pageLabel, pageWidth - marginX, footerY, { align: "right" });
+  }
 
   const filename = `journey_${sanitizeFilename(input.start)}_to_${sanitizeFilename(input.destination)}.pdf`;
   doc.save(filename);
