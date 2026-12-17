@@ -113,6 +113,7 @@ const LEGEND_WIDTH = 168;
 const LEGEND_ROW_HEIGHT = 22;
 const LEGEND_ITEM_COUNT = 3;
 const LEGEND_HEIGHT = LEGEND_ITEM_COUNT * LEGEND_ROW_HEIGHT + 14;
+const LABEL_CARD_INSET = 12;
 const BOTTOM_LEFT_LEGEND_RECT = {
   x: LEGEND_MARGIN,
   y: CANVAS_HEIGHT - LEGEND_HEIGHT - LEGEND_MARGIN,
@@ -152,21 +153,28 @@ function drawLabelCallout(
   const paddingX = 7;
   const boxW = textWidth + paddingX * 2;
   const boxH = 20;
-  const boxX = Math.min(Math.max(x - boxW / 2, 6), CANVAS_WIDTH - boxW - 6);
-
-  const above = Math.min(Math.max(y - 22 - boxH, 4), CANVAS_HEIGHT - boxH - 4);
-  const below = Math.min(Math.max(y + 22, 4), CANVAS_HEIGHT - boxH - 4);
-  let boxY = anchor === "above" ? above : below;
-
-  let box: Rect = { x: boxX, y: boxY, w: boxW, h: boxH };
+  const clampBox = (rect: Rect): Rect => ({
+    ...rect,
+    x: Math.min(Math.max(rect.x, LABEL_CARD_INSET), CANVAS_WIDTH - rect.w - LABEL_CARD_INSET),
+    y: Math.min(Math.max(rect.y, LABEL_CARD_INSET), CANVAS_HEIGHT - rect.h - LABEL_CARD_INSET),
+  });
+  const boxX = Math.min(
+    Math.max(x - boxW / 2, LABEL_CARD_INSET),
+    CANVAS_WIDTH - boxW - LABEL_CARD_INSET,
+  );
+  const above = y - 22 - boxH;
+  const below = y + 22;
+  let box = clampBox({
+    x: boxX,
+    y: anchor === "above" ? above : below,
+    w: boxW,
+    h: boxH,
+  });
   if (rectsOverlap(box, legendRect)) {
-    // Try the opposite side first...
-    const alt = anchor === "above" ? below : above;
-    box = { ...box, y: alt };
+    const alt = clampBox({ ...box, y: anchor === "above" ? below : above });
+    box = alt;
     if (rectsOverlap(box, legendRect)) {
-      // ...and if that's still blocked, sit directly above the legend.
-      boxY = legendRect.y - boxH - 6;
-      box = { ...box, y: boxY };
+      box = clampBox({ ...box, y: legendRect.y - boxH - 6 });
     }
   }
 
@@ -491,7 +499,8 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   const unsafeLegCount = input.legs.filter((leg) => leg.exceedsSafeRange).length;
   if (unsafeLegCount > 0) {
     const warning =
-      `Warning: ${unsafeLegCount} leg(s) exceed the safe range of ${input.safeRangeKm} km ` +
+      `Warning: ${unsafeLegCount} ${unsafeLegCount === 1 ? "leg exceeds" : "legs exceed"} ` +
+      `the safe range of ${input.safeRangeKm} km ` +
       `(85% of your ${input.rangeKm} km range). No charging station was found within reach ` +
       "on that stretch, so this trip is not safe at this range.";
     doc.setFont("helvetica", "normal");
@@ -539,6 +548,7 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
     y += imgHeight + 20;
   }
 
+  y += 14;
   const auditRows = input.legs.map((leg, index) => {
     const label = `Leg ${index + 1}: ${primaryName(leg.from)} -> ${primaryName(leg.to)}`;
     const status = leg.exceedsSafeRange ? `+${leg.overageKm} km over the safe range` : "OK";
@@ -606,7 +616,7 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
     doc.line(marginX, y + rowHeight, pageWidth - marginX, y + rowHeight);
     y += rowHeight;
   });
-  y += 12;
+  y += 26;
 
   if (y + 22 > contentBottom) {
     doc.addPage();
