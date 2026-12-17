@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "shots": "playwright test -c playwright.shots.config.ts",
-    "e2e:install": "playwright install chromium"
+    "e2e:install": "playwright install chromium",
+    "check": "nice -n 19 eslint --fix --quiet src e2e && nice -n 19 tsc --noEmit && nice -n 19 playwright test --workers=1 --reporter=line"
   },
   "engines": {
     "node": ">=22"

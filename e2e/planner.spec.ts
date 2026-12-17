@@ -42,5 +42,7 @@ test("route planning displays safety sections and downloads a complete PDF", asy
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^journey_.*\.pdf$/);
   const filePath = await download.path();
-  expect((await stat(filePath)).size).toBeGreaterThan(5 * 1024);
+  const fileSize = (await stat(filePath)).size;
+  expect(fileSize).toBeGreaterThan(5 * 1024);
+  expect(fileSize).toBeLessThan(300 * 1024);
 });
