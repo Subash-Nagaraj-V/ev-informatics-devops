@@ -359,8 +359,14 @@ function PlannerPage() {
           start: { lat: result.endpoints.start.lat, lng: result.endpoints.start.lng },
           end: { lat: result.endpoints.end.lat, lng: result.endpoints.end.lng },
         },
-        stopsNeeded: result.stopsNeeded,
-        routeFullyCovered: result.routeFullyCovered,
+        legs: result.legs.map((leg) => ({
+          from: leg.fromLabel,
+          to: leg.toLabel,
+          distanceKm: leg.distanceKm,
+          exceedsSafeRange: leg.status !== "fine",
+          overageKm: leg.overageKm,
+        })),
+        safeRangeKm: result.safeRangeKm,
       });
     } catch {
       toast.error("Couldn't generate the PDF. Please try again.");

@@ -38,17 +38,18 @@ export interface JourneyPdfInput {
   source: "osrm" | "straight-line";
   routeCoordinates: [number, number][];
   stops: JourneyStop[];
+  legs: {
+    from: string;
+    to: string;
+    distanceKm: number;
+    exceedsSafeRange: boolean;
+    overageKm: number;
+  }[];
+  safeRangeKm: number;
   endpoints: {
     start: { lat: number; lng: number };
     end: { lat: number; lng: number };
   };
-  /** True count of stops this range needs for the full distance — can exceed
-   * `stops.length` when the route needed more stops than are practical to
-   * display (see MAX_DISPLAYABLE_STOPS in routes/planner.tsx). Without this,
-   * the PDF's "stops needed" line would understate a genuinely incomplete
-   * plan with no indication anything was left out. */
-  stopsNeeded: number;
-  routeFullyCovered: boolean;
 }
 
 const CANVAS_WIDTH = 900;
@@ -228,29 +229,36 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
     [input.endpoints.end.lat, input.endpoints.end.lng],
     ...input.stops.map((s): [number, number] => [s.lat, s.lng]),
   ];
-  const lats = points.map((p) => p[0]);
-  const lngs = points.map((p) => p[1]);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const padLat = (maxLat - minLat) * 0.12 || 0.05;
-  const padLng = (maxLng - minLng) * 0.12 || 0.05;
-  const bounds = {
-    minLat: minLat - padLat,
-    maxLat: maxLat + padLat,
-    minLng: minLng - padLng,
-    maxLng: maxLng + padLng,
-  };
-
-  const margin = 36;
-  const w = CANVAS_WIDTH - margin * 2;
-  const h = CANVAS_HEIGHT - margin * 2;
+  const meanLatRadians =
+    (points.reduce((sum, [lat]) => sum + lat, 0) / points.length) * (Math.PI / 180);
+  const lonMin = Math.min(...points.map(([, lon]) => lon));
+  const latMax = Math.max(...points.map(([lat]) => lat));
+  const projected = points.map(([lat, lon]) => ({
+    x: (lon - lonMin) * Math.cos(meanLatRadians),
+    y: latMax - lat,
+  }));
+  const xMin = Math.min(...projected.map(({ x }) => x));
+  const xMax = Math.max(...projected.map(({ x }) => x));
+  const yMin = Math.min(...projected.map(({ y }) => y));
+  const yMax = Math.max(...projected.map(({ y }) => y));
+  const routeWidth = xMax - xMin;
+  const routeHeight = yMax - yMin;
+  const padding = 54;
+  const availableWidth = CANVAS_WIDTH - padding * 2;
+  const availableHeight = CANVAS_HEIGHT - padding * 2;
+  const scale = Math.min(
+    availableWidth / Math.max(routeWidth, 1e-9),
+    availableHeight / Math.max(routeHeight, 1e-9),
+  );
+  const fittedWidth = routeWidth * scale;
+  const fittedHeight = routeHeight * scale;
+  const offsetX = (CANVAS_WIDTH - fittedWidth) / 2;
+  const offsetY = (CANVAS_HEIGHT - fittedHeight) / 2;
 
   function project([lat, lng]: [number, number]): [number, number] {
-    const x = margin + ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * w;
-    const y = margin + (1 - (lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * h;
-    return [x, y];
+    const rawX = (lng - lonMin) * Math.cos(meanLatRadians);
+    const rawY = latMax - lat;
+    return [offsetX + (rawX - xMin) * scale, offsetY + (rawY - yMin) * scale];
   }
 
   const [sx, sy] = project([input.endpoints.start.lat, input.endpoints.start.lng]);
@@ -282,15 +290,15 @@ function drawRouteSnapshot(input: JourneyPdfInput): string {
   ctx.strokeStyle = BORDER_COLOR;
   ctx.lineWidth = 1;
   for (let i = 0; i <= 8; i++) {
-    const x = margin + (i / 8) * w;
+    const x = padding + (i / 8) * availableWidth;
     ctx.beginPath();
-    ctx.moveTo(x, margin);
-    ctx.lineTo(x, CANVAS_HEIGHT - margin);
+    ctx.moveTo(x, padding);
+    ctx.lineTo(x, CANVAS_HEIGHT - padding);
     ctx.stroke();
-    const y = margin + (i / 8) * h;
+    const y = padding + (i / 8) * availableHeight;
     ctx.beginPath();
-    ctx.moveTo(margin, y);
-    ctx.lineTo(CANVAS_WIDTH - margin, y);
+    ctx.moveTo(padding, y);
+    ctx.lineTo(CANVAS_WIDTH - padding, y);
     ctx.stroke();
   }
 
@@ -355,7 +363,10 @@ async function loadPdfLogo(): Promise<PdfLogo | null> {
     const viewBox = root?.[1].match(/\bviewBox\s*=\s*(["'])(.*?)\1/i)?.[2];
     if (!root || !viewBox) throw new Error("Logo SVG is missing its root viewBox");
 
-    const [, , viewBoxWidth, viewBoxHeight] = viewBox.trim().split(/[\s,]+/).map(Number);
+    const [, , viewBoxWidth, viewBoxHeight] = viewBox
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
     if (
       !Number.isFinite(viewBoxWidth) ||
       !Number.isFinite(viewBoxHeight) ||
@@ -410,23 +421,32 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   const contentWidth = pageWidth - marginX * 2;
   const contentBottom = pageHeight - 55;
   const logo = await loadPdfLogo();
+  const shortStart = primaryName(input.start);
+  const shortDestination = primaryName(input.destination);
   const titleX = marginX + (logo ? logo.width + 10 : 0);
   const titleWidth = pageWidth - marginX - titleX;
   if (logo) doc.addImage(logo.dataUrl, "PNG", marginX, marginTop, logo.width, logo.height);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
+  doc.setFontSize(20);
   doc.setTextColor(26, 29, 26);
-  doc.text("EV Journey Plan", titleX, marginTop + 20);
+  const titleLines = doc.splitTextToSize(`${shortStart} -> ${shortDestination}`, titleWidth);
+  doc.text(titleLines, titleX, marginTop + 20);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10.5);
-  const routeLines = doc.splitTextToSize(
-    `From: ${input.start} -> To: ${input.destination}`,
-    titleWidth,
-  );
-  doc.text(routeLines, titleX, marginTop + 39);
-  let y = marginTop + Math.max(logo?.height ?? 0, 39 + routeLines.length * 13) + 8;
+  let y = marginTop + Math.max(logo?.height ?? 0, 20 + titleLines.length * 22);
+  if (shortStart !== input.start.trim() || shortDestination !== input.destination.trim()) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(92, 99, 92);
+    const fullNameLines = doc.splitTextToSize(
+      `From: ${input.start} -> To: ${input.destination}`,
+      contentWidth,
+    );
+    doc.text(fullNameLines, marginX, y + 10);
+    y += fullNameLines.length * 12 + 15;
+  } else {
+    y += 8;
+  }
 
   const stats = [
     { label: "Distance", value: `${input.distanceKm.toFixed(1)} km` },
@@ -468,11 +488,12 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
   });
   y += statHeight + 10;
 
-  if (!input.routeFullyCovered) {
+  const unsafeLegCount = input.legs.filter((leg) => leg.exceedsSafeRange).length;
+  if (unsafeLegCount > 0) {
     const warning =
-      `Warning: a ${input.rangeKm} km range needs roughly ${input.stopsNeeded} charging stop(s) ` +
-      `to cover this ${input.distanceKm.toFixed(1)} km trip. The ${input.stops.length} stop(s) ` +
-      "listed are not enough to complete it, so this trip may not be practical at this range.";
+      `Warning: ${unsafeLegCount} leg(s) exceed the safe range of ${input.safeRangeKm} km ` +
+      `(85% of your ${input.rangeKm} km range). No charging station was found within reach ` +
+      "on that stretch, so this trip is not safe at this range.";
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
     const warningLines = doc.splitTextToSize(warning, contentWidth - 16);
@@ -517,6 +538,75 @@ export async function downloadJourneyPdf(input: JourneyPdfInput): Promise<void> 
     doc.rect(marginX, y, imgWidth, imgHeight, "D");
     y += imgHeight + 20;
   }
+
+  const auditRows = input.legs.map((leg, index) => {
+    const label = `Leg ${index + 1}: ${primaryName(leg.from)} -> ${primaryName(leg.to)}`;
+    const status = leg.exceedsSafeRange ? `+${leg.overageKm} km over the safe range` : "OK";
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    const labelLines = doc.splitTextToSize(label, contentWidth * 0.53);
+    doc.setFont("helvetica", leg.exceedsSafeRange ? "bold" : "normal");
+    doc.setFontSize(8);
+    const statusLines = doc.splitTextToSize(status, contentWidth * 0.28);
+    return {
+      leg,
+      labelLines,
+      status,
+      statusLines,
+      rowHeight: Math.max(labelLines.length, statusLines.length) * 10 + 7,
+    };
+  });
+  const auditHeadingHeight = 34;
+  const firstAuditRowHeight = auditRows[0]?.rowHeight ?? 0;
+  if (y + auditHeadingHeight + firstAuditRowHeight > contentBottom) {
+    doc.addPage();
+    y = marginTop;
+  }
+
+  const drawAuditHeading = (continued = false) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(26, 29, 26);
+    doc.text(
+      continued ? "Leg-by-leg safety audit (continued)" : "Leg-by-leg safety audit",
+      marginX,
+      y + 12,
+    );
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(92, 99, 92);
+    doc.text(
+      `Safe limit per leg: ${input.safeRangeKm} km (85% of ${input.rangeKm} km range)`,
+      marginX,
+      y + 25,
+    );
+    y += auditHeadingHeight;
+  };
+  drawAuditHeading();
+
+  auditRows.forEach(({ leg, labelLines, status, statusLines, rowHeight }) => {
+    if (y + rowHeight > contentBottom) {
+      doc.addPage();
+      y = marginTop;
+      drawAuditHeading(true);
+    }
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(26, 29, 26);
+    doc.text(labelLines, marginX + 4, y + 9);
+    doc.text(`${leg.distanceKm.toFixed(1)} km`, marginX + contentWidth * 0.58, y + 9);
+    doc.setFont("helvetica", leg.exceedsSafeRange ? "bold" : "normal");
+    doc.setFontSize(8);
+    if (leg.exceedsSafeRange) doc.setTextColor(180, 80, 27);
+    else doc.setTextColor(92, 99, 92);
+    doc.text(statusLines, marginX + contentWidth * 0.72, y + 9);
+    doc.setDrawColor(228, 226, 220);
+    doc.setLineWidth(0.5);
+    doc.line(marginX, y + rowHeight, pageWidth - marginX, y + rowHeight);
+    y += rowHeight;
+  });
+  y += 12;
 
   if (y + 22 > contentBottom) {
     doc.addPage();
