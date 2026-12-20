@@ -220,6 +220,27 @@ function LandingPage() {
           </div>
         </section>
 
+        <section aria-labelledby="why-title" className="px-4 py-10 sm:py-12">
+          <div className="mx-auto max-w-6xl">
+            <h2 id="why-title" className="font-display text-2xl font-bold sm:text-3xl">
+              Why I built this
+            </h2>
+            <div className="mt-3 max-w-[65ch] space-y-3 font-sans text-sm leading-6 text-muted-foreground sm:text-base">
+              <p>
+                Electric vehicles are new and growing fast in India, and most people drive them
+                inside the city. Even when the car has a large range, many drivers worry about
+                running low on battery or about finding no charger in some areas.
+              </p>
+              <p>
+                Google Maps shows the route from one place to another, but it gives no plan for
+                charging on the way, while petrol and diesel bunks are available almost everywhere.
+                EV Informatics is my answer to that gap: a map of charging stations across India and
+                a trip planner that works around the range of your car.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="data-title" className="px-4 py-10 sm:py-12">
           <div className="mx-auto max-w-6xl">
             <h2 id="data-title" className="font-display text-xl font-bold sm:text-2xl">

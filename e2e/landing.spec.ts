@@ -47,8 +47,16 @@ test("landing page routes to the map and planner without runtime errors", async 
   await expect(page.getByText(/simulated live status/i)).toBeVisible();
   await expect(page.getByText("Live network", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Honest about gaps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Why I built this" })).toBeVisible();
+  await expect(page.getByText(/no plan for charging/)).toBeVisible();
   await expect(page.getByRole("link", { name: /Open live map/ })).toBeInViewport();
   await expect(page.getByRole("link", { name: /Plan a trip/ })).toBeInViewport();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
+  }
   await page.setViewportSize({ width: 360, height: 800 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

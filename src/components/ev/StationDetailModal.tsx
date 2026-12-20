@@ -167,6 +167,10 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                 {station.lat.toFixed(6)}, {station.lng.toFixed(6)}
               </code>
             </div>
+            <p className="font-sans text-xs text-muted-foreground">
+              Position reported by Open Charge Map contributors; it can be a few tens of metres from
+              the charger.
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -177,7 +181,7 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                 Copy coordinates
               </button>
               <a
-                href={`https://www.google.com/maps?q=${station.lat},${station.lng}`}
+                href={`https://www.google.com/maps/search/?api=1&query=${station.lat}%2C${station.lng}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="glass-sm flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 font-sans text-xs font-semibold transition-colors hover:bg-secondary"
