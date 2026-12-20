@@ -10,11 +10,13 @@ export function TopNavbar({ activeView }: Props) {
     <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:h-16 sm:px-6">
       <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
         <img
-          src="/icons/icon-192.png"
+          src="/logo-mark.svg"
+          width={58}
+          height={34}
           alt="EV Informatics logo"
-          className="h-8 w-8 shrink-0 rounded-xl shadow-md shadow-primary/20 sm:h-9 sm:w-9"
+          className="h-[34px] w-[58px] shrink-0"
         />
-        <span className="text-gradient hidden truncate font-display text-lg font-bold tracking-tight sm:inline">
+        <span className="hidden truncate font-display text-sm font-bold tracking-tight text-primary sm:inline sm:text-lg">
           EV Informatics
         </span>
       </Link>
@@ -43,7 +45,7 @@ function ViewTab({
     <Link
       to={to}
       className={cn(
-        "whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-[13px] font-semibold transition-colors sm:px-4 sm:py-2 sm:text-sm",
+        "whitespace-nowrap rounded-full px-2 py-1 font-sans text-[11px] font-semibold transition-colors sm:px-4 sm:py-2 sm:text-sm",
         active
           ? "bg-primary/15 text-primary"
           : "text-muted-foreground hover:bg-secondary hover:text-foreground",

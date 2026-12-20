@@ -14,7 +14,7 @@ export function StatusLegend() {
         >
           <span
             className="inline-block h-2.5 w-2.5 rounded-full"
-            style={{ backgroundColor: item.color, boxShadow: `0 0 8px 1px ${item.color}` }}
+            style={{ backgroundColor: item.color }}
             aria-hidden
           />
           {item.label}

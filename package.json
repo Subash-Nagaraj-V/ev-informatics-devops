@@ -1,5 +1,5 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "ev-informatics",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -10,7 +10,11 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts",
+    "e2e:install": "playwright install chromium",
+    "check": "nice -n 19 eslint --fix --quiet src e2e && nice -n 19 tsc --noEmit && nice -n 19 playwright test --workers=1 --reporter=line"
   },
   "engines": {
     "node": ">=22"
@@ -77,7 +81,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.7.0",
+    "@playwright/test": "^1.66.0",
     "@types/leaflet.markercluster": "^1.5.6",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",

@@ -133,13 +133,11 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                     const label = tag.replace(/^(onsite|nearby|inferred):/, "");
                     const formattedLabel = label.charAt(0).toUpperCase() + label.slice(1);
 
-                    let badgeClass = "bg-purple-500/15 text-purple-300 border-purple-500/30"; // inferred
+                    const badgeClass = "bg-secondary text-secondary-foreground border-border";
                     let prefix = "Inferred ";
                     if (isConfirmed) {
-                      badgeClass = "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
                       prefix = "Onsite ";
                     } else if (isNearby) {
-                      badgeClass = "bg-blue-500/15 text-blue-300 border-blue-500/30";
                       prefix = "Nearby ";
                     }
 
@@ -222,7 +220,7 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                     type="button"
                     onClick={handleYes}
                     disabled={checking}
-                    className="glass-sm flex-1 rounded-lg bg-emerald-500/15 px-3 py-2 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
+                    className="glass-sm flex-1 rounded-lg bg-status-available/10 px-3 py-2 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-status-available/20 disabled:opacity-50"
                   >
                     Yes
                   </button>
@@ -234,7 +232,7 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                       setSuccessMsg(null);
                     }}
                     disabled={checking}
-                    className="glass-sm flex-1 rounded-lg bg-rose-500/15 px-3 py-2 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-rose-500/25 disabled:opacity-50"
+                    className="glass-sm flex-1 rounded-lg bg-status-fault/10 px-3 py-2 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-status-fault/20 disabled:opacity-50"
                   >
                     No
                   </button>
@@ -254,10 +252,12 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
                 <p className="font-sans text-xs text-muted-foreground">Checking your location…</p>
               )}
               {errorMsg && (
-                <p className="font-sans text-xs font-semibold text-rose-400">{errorMsg}</p>
+                <p className="font-sans text-xs font-semibold text-status-fault">{errorMsg}</p>
               )}
               {successMsg && (
-                <p className="font-sans text-xs font-semibold text-emerald-400">{successMsg}</p>
+                <p className="font-sans text-xs font-semibold text-status-available">
+                  {successMsg}
+                </p>
               )}
             </div>
           )}

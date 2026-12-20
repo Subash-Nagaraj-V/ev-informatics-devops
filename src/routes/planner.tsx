@@ -1,9 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Car, Download, AlertTriangle, CheckCircle, ShieldAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 import { TopNavbar } from "@/components/ev/TopNavbar";
-import { TripPlannerForm, type TripPlan } from "@/components/ev/TripPlannerForm";
+import {
+  isTooClose,
+  normalizeCorridor,
+  TripPlannerForm,
+  type TripPlan,
+} from "@/components/ev/TripPlannerForm";
 import { MapPlaceholder } from "@/components/ev/MapPlaceholder";
 import type { MapStop } from "@/components/ev/MapView";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -13,7 +18,6 @@ import {
   fetchMeta,
   fetchPrediction,
   fetchRouteStations,
-  geocodePlace,
   type GeocodeResult,
   type RouteStation,
 } from "@/lib/api";
@@ -27,15 +31,28 @@ export const Route = createFileRoute("/planner")({
     start?: string;
     dest?: string;
     range?: number;
+    startLat?: number;
+    startLng?: number;
+    destLat?: number;
+    destLng?: number;
+    corridor?: number;
   } => ({
-    start: typeof search.start === "string" ? search.start : undefined,
-    dest: typeof search.dest === "string" ? search.dest : undefined,
-    range:
-      typeof search.range === "number"
-        ? search.range
-        : typeof search.range === "string" && !isNaN(Number(search.range))
-          ? Number(search.range)
-          : undefined,
+    start: typeof search.start === "string" && search.start.trim() ? search.start : undefined,
+    dest: typeof search.dest === "string" && search.dest.trim() ? search.dest : undefined,
+    range: (() => {
+      const value = parseSearchNumber(search.range);
+      return value !== undefined && value >= 1 ? value : undefined;
+    })(),
+    startLat: parseSearchCoordinate(search.startLat, 90),
+    startLng: parseSearchCoordinate(search.startLng, 180),
+    destLat: parseSearchCoordinate(search.destLat, 90),
+    destLng: parseSearchCoordinate(search.destLng, 180),
+    corridor: (() => {
+      const normalized = normalizeCorridor(search.corridor);
+      return search.corridor === normalized || search.corridor === Number(normalized)
+        ? Number(normalized)
+        : undefined;
+    })(),
   }),
   head: () => ({
     meta: [
@@ -78,10 +95,32 @@ interface PlanResult {
   routeFullyCovered: boolean;
   legs: RouteLeg[];
   overallSafety: "fine" | "caution" | "severe";
+  corridorKm: number;
 }
 
 const RANGE_SAFETY_FACTOR = 0.85;
 const MAX_DISPLAYABLE_STOPS = 12;
+
+function parseSearchNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  if (typeof value === "string" && !value.trim()) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function parseSearchCoordinate(value: unknown, limit: number): number | undefined {
+  const parsed = parseSearchNumber(value);
+  return parsed !== undefined && parsed >= -limit && parsed <= limit ? parsed : undefined;
+}
+
+function placeFromSearch(
+  label: string | undefined,
+  lat: number | undefined,
+  lng: number | undefined,
+): GeocodeResult | null {
+  if (!label || lat === undefined || lng === undefined) return null;
+  return { label, lat, lng, type: null };
+}
 
 function selectSpacedStops(
   candidates: RouteStation[],
@@ -167,16 +206,38 @@ function computeRouteLegs(
 }
 
 function PlannerPage() {
-  const { start: searchStart, dest: searchDest, range: searchRange } = Route.useSearch();
+  const {
+    start: searchStart,
+    dest: searchDest,
+    range: searchRange,
+    startLat: searchStartLat,
+    startLng: searchStartLng,
+    destLat: searchDestLat,
+    destLng: searchDestLng,
+    corridor: searchCorridor,
+  } = Route.useSearch();
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [result, setResult] = useState<PlanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [mobileFormExpanded, setMobileFormExpanded] = useState(true);
-  const [initialStart, setInitialStart] = useState<GeocodeResult | null>(null);
-  const [initialDest, setInitialDest] = useState<GeocodeResult | null>(null);
+  const [initialStart, setInitialStart] = useState<GeocodeResult | null>(() =>
+    placeFromSearch(searchStart, searchStartLat, searchStartLng),
+  );
+  const [initialDest, setInitialDest] = useState<GeocodeResult | null>(() =>
+    placeFromSearch(searchDest, searchDestLat, searchDestLng),
+  );
+  const [initialRangeKm, setInitialRangeKm] = useState<number | undefined>(() => searchRange);
+  const [initialCorridorKm, setInitialCorridorKm] = useState<number>(() =>
+    Number(normalizeCorridor(searchCorridor)),
+  );
+  const [activePlan, setActivePlan] = useState<TripPlan | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const isPlanningRef = useRef(false);
+  const autoPlanKeyRef = useRef<string | null>(null);
+  const copiedTimeoutRef = useRef<number | null>(null);
   const { data: meta } = useQuery({
     queryKey: ["meta"],
     queryFn: fetchMeta,
@@ -188,60 +249,62 @@ function PlannerPage() {
   }, [result, isMobile]);
 
   useEffect(() => {
-    if (!searchStart || !searchDest) return;
-    let cancelled = false;
+    const startPlace = placeFromSearch(searchStart, searchStartLat, searchStartLng);
+    const destPlace = placeFromSearch(searchDest, searchDestLat, searchDestLng);
+    setInitialStart(startPlace);
+    setInitialDest(destPlace);
+    setInitialRangeKm(searchRange);
+    setInitialCorridorKm(Number(normalizeCorridor(searchCorridor)));
 
-    async function autoResolveAndPlan() {
-      const resolve = async (q: string): Promise<GeocodeResult> => {
-        const lower = q.trim().toLowerCase();
-        if (lower === "trichy" || lower.includes("tiruchirappalli")) {
-          return {
-            label: "Tiruchirappalli, Tamil Nadu",
-            lat: 10.8071144,
-            lng: 78.6880939,
-            type: "city",
-          };
-        }
-        if (lower === "madurai") {
-          return {
-            label: "Madurai, Tamil Nadu",
-            lat: 9.9261153,
-            lng: 78.1140983,
-            type: "city",
-          };
-        }
-        const res = await geocodePlace(q);
-        if (res && res.length > 0) return res[0];
-        throw new Error(`Location "${q}" not found`);
-      };
-
-      try {
-        const [startPlace, destPlace] = await Promise.all([
-          resolve(searchStart!),
-          resolve(searchDest!),
-        ]);
-        if (cancelled) return;
-        setInitialStart(startPlace);
-        setInitialDest(destPlace);
-        handlePlan({
-          start: startPlace,
-          destination: destPlace,
-          rangeKm: searchRange ?? 300,
-        });
-      } catch (e) {
-        console.error("Auto-plan error:", e);
-      }
+    if (
+      !startPlace ||
+      !destPlace ||
+      searchRange === undefined ||
+      isTooClose(startPlace, destPlace)
+    ) {
+      return;
     }
 
-    autoResolveAndPlan();
-    return () => {
-      cancelled = true;
-    };
-  }, [searchStart, searchDest, searchRange]);
+    const autoPlanKey = JSON.stringify([
+      startPlace.label,
+      startPlace.lat,
+      startPlace.lng,
+      destPlace.label,
+      destPlace.lat,
+      destPlace.lng,
+      searchRange,
+      Number(normalizeCorridor(searchCorridor)),
+    ]);
+    if (autoPlanKeyRef.current === autoPlanKey) return;
+    autoPlanKeyRef.current = autoPlanKey;
+    handlePlan({
+      start: startPlace,
+      destination: destPlace,
+      rangeKm: searchRange,
+      corridorKm: Number(normalizeCorridor(searchCorridor)),
+    });
+  }, [
+    searchStart,
+    searchDest,
+    searchRange,
+    searchStartLat,
+    searchStartLng,
+    searchDestLat,
+    searchDestLng,
+    searchCorridor,
+  ]);
+
+  useEffect(
+    () => () => {
+      if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
+    },
+    [],
+  );
 
   async function handlePlan(plan: TripPlan) {
-    if (isPlanningRef.current) return;
+    if (isPlanningRef.current || isTooClose(plan.start, plan.destination)) return;
     isPlanningRef.current = true;
+    setActivePlan(plan);
     setMobileFormExpanded(true);
     setError(null);
     setResult(null);
@@ -253,6 +316,7 @@ function PlannerPage() {
     try {
       const route = await fetchRoute(startCoords, endCoords);
       const withinRange = route.distanceKm <= plan.rangeKm;
+      const safeRangeKm = plan.rangeKm * RANGE_SAFETY_FACTOR;
 
       let stops: MapStop[] = [];
       let journeyStops: JourneyStop[] = [];
@@ -260,8 +324,8 @@ function PlannerPage() {
       let routeFullyCovered = true;
       let chosen: RouteStation[] = [];
 
-      if (!withinRange) {
-        const usableRangeKm = plan.rangeKm * RANGE_SAFETY_FACTOR;
+      if (route.distanceKm > safeRangeKm) {
+        const usableRangeKm = safeRangeKm;
         stopsNeeded = Math.max(0, Math.ceil(route.distanceKm / usableRangeKm) - 1);
         // stopsNeeded is only the ideal minimum for evenly spaced stops. Real stations are
         // sparser, so let the picker add stops (up to the display cap) until the rest of
@@ -274,6 +338,7 @@ function PlannerPage() {
           endLat: endCoords.lat,
           endLng: endCoords.lng,
           path: downsampleRoute(route.coordinates),
+          bufferKm: plan.corridorKm,
         });
 
         chosen = selectSpacedStops(nearby, plan.rangeKm, route.distanceKm, maxStopsToShow);
@@ -333,6 +398,31 @@ function PlannerPage() {
         routeFullyCovered,
         legs,
         overallSafety,
+        corridorKm: plan.corridorKm,
+      });
+      autoPlanKeyRef.current = JSON.stringify([
+        plan.start.label,
+        plan.start.lat,
+        plan.start.lng,
+        plan.destination.label,
+        plan.destination.lat,
+        plan.destination.lng,
+        plan.rangeKm,
+        plan.corridorKm,
+      ]);
+      void navigate({
+        to: "/planner",
+        replace: true,
+        search: {
+          start: plan.start.label,
+          dest: plan.destination.label,
+          startLat: plan.start.lat,
+          startLng: plan.start.lng,
+          destLat: plan.destination.lat,
+          destLng: plan.destination.lng,
+          range: plan.rangeKm,
+          corridor: plan.corridorKm,
+        },
       });
     } catch {
       setError("Couldn't plan this route. Please try again.");
@@ -340,6 +430,50 @@ function PlannerPage() {
       setLoading(false);
       isPlanningRef.current = false;
     }
+  }
+
+  async function handleCopyLink() {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      const textarea = document.createElement("textarea");
+      textarea.value = window.location.href;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      } finally {
+        textarea.remove();
+      }
+    }
+
+    if (!copied) {
+      toast.error("Couldn't copy the link. Please copy the URL from your browser.");
+      return;
+    }
+
+    setLinkCopied(true);
+    if (copiedTimeoutRef.current !== null) window.clearTimeout(copiedTimeoutRef.current);
+    copiedTimeoutRef.current = window.setTimeout(() => setLinkCopied(false), 2000);
+  }
+
+  function handleSearchWider() {
+    if (!activePlan || !result || result.corridorKm >= 25) return;
+    const nextCorridor = result.corridorKm === 7 ? 15 : 25;
+    handlePlan({ ...activePlan, corridorKm: nextCorridor });
   }
 
   async function handleDownloadPdf() {
@@ -359,8 +493,14 @@ function PlannerPage() {
           start: { lat: result.endpoints.start.lat, lng: result.endpoints.start.lng },
           end: { lat: result.endpoints.end.lat, lng: result.endpoints.end.lng },
         },
-        stopsNeeded: result.stopsNeeded,
-        routeFullyCovered: result.routeFullyCovered,
+        legs: result.legs.map((leg) => ({
+          from: leg.fromLabel,
+          to: leg.toLabel,
+          distanceKm: leg.distanceKm,
+          exceedsSafeRange: leg.status !== "fine",
+          overageKm: leg.overageKm,
+        })),
+        safeRangeKm: result.safeRangeKm,
       });
     } catch {
       toast.error("Couldn't generate the PDF. Please try again.");
@@ -375,7 +515,7 @@ function PlannerPage() {
       <div className="relative flex flex-1 flex-col overflow-visible md:flex-row md:overflow-hidden">
         <div className="m-3 flex flex-col gap-3 md:m-4 md:mr-0 md:w-full md:max-w-md md:shrink-0 md:gap-4 md:overflow-y-auto">
           {isMobile && result && !mobileFormExpanded ? (
-            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-black/10">
+            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 font-sans text-sm shadow-lg shadow-foreground/5">
               <span className="min-w-0 flex-1 break-words whitespace-normal font-medium">
                 {result.start.split(",")[0].trim()} → {result.destination.split(",")[0].trim()} ·{" "}
                 {result.rangeKm} km range
@@ -395,36 +535,52 @@ function PlannerPage() {
                 loading={loading}
                 initialStart={initialStart}
                 initialDestination={initialDest}
+                initialRangeKm={initialRangeKm}
+                initialCorridorKm={initialCorridorKm}
               />
             </div>
           )}
 
           {loading && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 font-sans text-sm font-semibold text-amber-400">
+            <div className="rounded-xl border border-status-charging/30 bg-status-charging/10 px-4 py-2.5 font-sans text-sm font-semibold text-status-charging">
               Planning route…
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 font-sans text-sm font-semibold text-rose-400">
+            <div className="rounded-xl border border-status-fault/30 bg-status-fault/10 px-4 py-2.5 font-sans text-sm font-semibold text-status-fault">
               {error}
             </div>
           )}
 
           {isMobile && result && (
             <div className="flex flex-col gap-3 font-sans text-sm">
-              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-black/20">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-lg shadow-foreground/5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
                     <Car className="h-3.5 w-3.5" />
                     EV Route
                   </div>
-                  <span className="text-right text-xs text-muted-foreground">
-                    Safe range: <strong>{result.safeRangeKm} km</strong>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-right text-xs text-muted-foreground">
+                      Safe range: <strong>{result.safeRangeKm} km</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+                    >
+                      {linkCopied ? "Link copied" : "Copy link"}
+                    </button>
+                  </div>
                 </div>
 
                 <SafetyBanner result={result} />
+                <CorridorNotice
+                  result={result}
+                  loading={loading}
+                  onSearchWider={handleSearchWider}
+                />
 
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   <span>
@@ -436,7 +592,7 @@ function PlannerPage() {
                 </div>
 
                 {result.source === "straight-line" && (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+                  <div className="flex items-start gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
                     <Info className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
                       Could not fetch actual road directions. Route suggestions and distance
@@ -508,16 +664,25 @@ function PlannerPage() {
           )}
 
           {!isMobile && result && (
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-black/20">
-              <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 font-sans text-sm shadow-lg shadow-foreground/5">
+              <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-primary">
                   <Car className="h-3.5 w-3.5" />
                   EV Route
                 </div>
 
-                <span className="text-xs text-muted-foreground">
-                  Safe Range: <strong>{result.safeRangeKm} km</strong> (85% of {result.rangeKm}km)
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-right text-xs text-muted-foreground">
+                    Safe Range: <strong>{result.safeRangeKm} km</strong> (85% of {result.rangeKm}km)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+                  >
+                    {linkCopied ? "Link copied" : "Copy link"}
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -531,7 +696,7 @@ function PlannerPage() {
 
               {/* OSRM Fallback Banner */}
               {result.source === "straight-line" && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
+                <div className="flex items-start gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <div>
                     Could not fetch actual road directions. Route suggestions and distance estimates
@@ -542,29 +707,30 @@ function PlannerPage() {
 
               {/* Overall Safety Banner */}
               {result.overallSafety === "fine" ? (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
-                  <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-available/30 bg-status-available/10 p-3 text-xs font-semibold text-status-available">
+                  <CheckCircle className="h-4 w-4 shrink-0 text-status-available" />
                   <span>
                     All leg distances are within safe usable range (85% battery threshold).
                   </span>
                 </div>
               ) : result.overallSafety === "caution" ? (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-status-charging" />
                   <span>
                     Caution: One or more legs exceed safe usable range ({result.safeRangeKm}km), but
                     stay within full battery range ({result.rangeKm}km).
                   </span>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-status-fault/30 bg-status-fault/10 p-3 text-xs font-semibold text-status-fault">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-status-fault" />
                   <span>
                     High Risk: One or more legs exceed full vehicle range ({result.rangeKm}km)!
                     Infrastructure gaps exist along this route.
                   </span>
                 </div>
               )}
+              <CorridorNotice result={result} loading={loading} onSearchWider={handleSearchWider} />
 
               {/* Leg-by-leg Audit */}
               <div className="flex flex-col gap-2 border-t border-border pt-3">
@@ -572,14 +738,16 @@ function PlannerPage() {
                   Leg-by-Leg Safety Audit
                 </span>
                 {result.legs.map((leg, idx) => {
-                  let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+                  let badgeClass =
+                    "border-status-available/30 bg-status-available/10 text-status-available";
                   let labelText = "Safe Range OK";
 
                   if (leg.status === "caution") {
-                    badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+                    badgeClass =
+                      "border-status-charging/30 bg-status-charging/10 text-status-charging";
                     labelText = `+${leg.overageKm} km over safe range`;
                   } else if (leg.status === "severe") {
-                    badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+                    badgeClass = "border-status-fault/30 bg-status-fault/10 text-status-fault";
                     labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
                   }
 
@@ -641,11 +809,8 @@ function PlannerPage() {
                               : isNearby
                                 ? "Nearby "
                                 : "Inferred ";
-                            const badgeColor = isConfirmed
-                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                              : isNearby
-                                ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
-                                : "bg-purple-500/15 text-purple-300 border-purple-500/30";
+                            const badgeColor =
+                              "bg-secondary text-secondary-foreground border-border";
                             return (
                               <span
                                 key={tag}
@@ -716,8 +881,8 @@ function PlannerPage() {
 function SafetyBanner({ result }: { result: PlanResult }) {
   if (result.overallSafety === "fine") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
-        <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+      <div className="flex items-center gap-2 rounded-xl border border-status-available/30 bg-status-available/10 p-3 text-xs font-semibold text-status-available">
+        <CheckCircle className="h-4 w-4 shrink-0 text-status-available" />
         <span>All leg distances are within safe usable range (85% battery threshold).</span>
       </div>
     );
@@ -725,8 +890,8 @@ function SafetyBanner({ result }: { result: PlanResult }) {
 
   if (result.overallSafety === "caution") {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-300">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+      <div className="flex items-center gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-status-charging" />
         <span>
           Caution: One or more legs exceed safe usable range ({result.safeRangeKm}km), but stay
           within full battery range ({result.rangeKm}km).
@@ -736,8 +901,8 @@ function SafetyBanner({ result }: { result: PlanResult }) {
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-300">
-      <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+    <div className="flex items-center gap-2 rounded-xl border border-status-fault/30 bg-status-fault/10 p-3 text-xs font-semibold text-status-fault">
+      <ShieldAlert className="h-4 w-4 shrink-0 text-status-fault" />
       <span>
         High Risk: One or more legs exceed full vehicle range ({result.rangeKm}km)! Infrastructure
         gaps exist along this route.
@@ -746,18 +911,62 @@ function SafetyBanner({ result }: { result: PlanResult }) {
   );
 }
 
+function CorridorNotice({
+  result,
+  loading,
+  onSearchWider,
+}: {
+  result: PlanResult;
+  loading: boolean;
+  onSearchWider: () => void;
+}) {
+  if (!result.legs.some((leg) => leg.status !== "fine")) return null;
+
+  if (result.corridorKm >= 25) {
+    return (
+      <div
+        role="status"
+        className="rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging"
+      >
+        Even a 25 km corridor found no charger on that stretch.
+      </div>
+    );
+  }
+
+  const nextWidth = result.corridorKm === 7 ? 15 : 25;
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 rounded-xl border border-status-charging/30 bg-status-charging/10 p-3 text-xs font-semibold text-status-charging sm:flex-row sm:items-center sm:justify-between"
+    >
+      <span>
+        No charger was found within {result.corridorKm} km of the road for part of this trip. A
+        wider corridor may find one.
+      </span>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={onSearchWider}
+        className="shrink-0 rounded-lg border border-status-charging/40 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-status-charging/10 disabled:opacity-50"
+      >
+        Search within {nextWidth} km
+      </button>
+    </div>
+  );
+}
+
 function LegAuditItems({ legs }: { legs: RouteLeg[] }) {
   return (
     <>
       {legs.map((leg, idx) => {
-        let badgeClass = "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+        let badgeClass = "border-status-available/30 bg-status-available/10 text-status-available";
         let labelText = "Safe Range OK";
 
         if (leg.status === "caution") {
-          badgeClass = "border-amber-500/30 bg-amber-500/10 text-amber-300";
+          badgeClass = "border-status-charging/30 bg-status-charging/10 text-status-charging";
           labelText = `+${leg.overageKm} km over safe range`;
         } else if (leg.status === "severe") {
-          badgeClass = "border-rose-500/30 bg-rose-500/10 text-rose-300";
+          badgeClass = "border-status-fault/30 bg-status-fault/10 text-status-fault";
           labelText = `+${leg.overageKm} km OVER MAX RANGE!`;
         }
 
@@ -810,11 +1019,7 @@ function ChargingStopItems({ stops }: { stops: JourneyStop[] }) {
                 const isNearby = tag.startsWith("nearby:");
                 const name = tag.replace(/^(onsite|nearby|inferred):/, "");
                 const prefix = isConfirmed ? "Onsite " : isNearby ? "Nearby " : "Inferred ";
-                const badgeColor = isConfirmed
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  : isNearby
-                    ? "bg-blue-500/15 text-blue-300 border-blue-500/30"
-                    : "bg-purple-500/15 text-purple-300 border-purple-500/30";
+                const badgeColor = "bg-secondary text-secondary-foreground border-border";
                 return (
                   <span
                     key={tag}

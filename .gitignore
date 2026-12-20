@@ -38,3 +38,5 @@ screenshot_*.png
 report*.json
 .env
 data/
+test-results/
+playwright-report/
