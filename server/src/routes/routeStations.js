@@ -11,10 +11,15 @@ router.post("/route-stations", (req, res) => {
   const startLng = Number(req.body.startLng || req.query.startLng);
   const endLat = Number(req.body.endLat || req.query.endLat);
   const endLng = Number(req.body.endLng || req.query.endLng);
-  const bufferKm =
-    req.body.bufferKm || req.query.bufferKm
-      ? Number(req.body.bufferKm || req.query.bufferKm)
-      : DEFAULT_BUFFER_KM;
+  const rawBufferKm = req.body.bufferKm ?? req.query.bufferKm;
+  const parsedBufferKm =
+    typeof rawBufferKm === "number" ||
+    (typeof rawBufferKm === "string" && rawBufferKm.trim() !== "")
+      ? Number(rawBufferKm)
+      : Number.NaN;
+  const bufferKm = Number.isFinite(parsedBufferKm)
+    ? Math.max(1, Math.min(50, parsedBufferKm))
+    : DEFAULT_BUFFER_KM;
 
   if ([startLat, startLng, endLat, endLng].some((v) => Number.isNaN(v))) {
     return res

@@ -225,6 +225,48 @@ test("POST /api/route-stations returns stations ordered along the route", async 
   }
 });
 
+async function fetchRouteStationsForBuffer(bufferKm) {
+  const body = {
+    startLat: 13.0827,
+    startLng: 80.2707,
+    endLat: 12.9716,
+    endLng: 77.5946,
+  };
+  if (bufferKm !== undefined) body.bufferKm = bufferKm;
+
+  const response = await fetch(`${baseUrl}/api/route-stations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+test("POST /api/route-stations clamps bufferKm to 50 km", async () => {
+  const [maximum, oversized] = await Promise.all([
+    fetchRouteStationsForBuffer(50),
+    fetchRouteStationsForBuffer(100000),
+  ]);
+  assert.equal(oversized.length, maximum.length);
+});
+
+test("POST /api/route-stations defaults invalid bufferKm to 7 km", async () => {
+  const [defaultStations, invalidStations] = await Promise.all([
+    fetchRouteStationsForBuffer(undefined),
+    fetchRouteStationsForBuffer("abc"),
+  ]);
+  assert.equal(invalidStations.length, defaultStations.length);
+});
+
+test("a larger route-station corridor never returns fewer stations", async () => {
+  const [narrow, wide] = await Promise.all([
+    fetchRouteStationsForBuffer(7),
+    fetchRouteStationsForBuffer(25),
+  ]);
+  assert.ok(wide.length >= narrow.length);
+});
+
 test("GET /api/predict/:id returns numeric prediction fields", async () => {
   assert.ok(firstStationId, "station list test should set a station ID first");
   const response = await fetch(`${baseUrl}/api/predict/${encodeURIComponent(firstStationId)}`);

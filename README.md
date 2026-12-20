@@ -51,6 +51,10 @@ running each image individually).
 
 Run `npm run e2e:install` once to install Chromium, then `npm run e2e` to run the end-to-end suite. Use `npx playwright show-report` to view the report.
 
+## Planner URL parameters
+
+Planner share URLs use `start` and `dest` labels, `startLat`, `startLng`, `destLat`, and `destLng` coordinates, `range` in km, and `corridor` in km (7, 15, or 25). Complete links restore and run the plan directly.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
