@@ -46,7 +46,13 @@ test("searching a station opens its details", async ({ page, request }) => {
   const [station] = (await stationsResponse.json()) as Station[];
   await gotoHydrated(page, "/map");
   await openStationSearchResult(page, station);
-  await expect(page.getByRole("dialog").getByRole("heading", { name: station.name })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: station.name })).toBeVisible();
+  await expect(dialog.getByText(/a few tens of metres/)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
+  );
 });
 
 test("station confirmation checks geolocation proximity", async ({ page, request }) => {
