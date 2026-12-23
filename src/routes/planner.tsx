@@ -332,12 +332,21 @@ function PlannerPage() {
         // the route fits the usable range.
         const maxStopsToShow = MAX_DISPLAYABLE_STOPS;
 
+        const simplifiedPath = downsampleRoute(route.coordinates);
+        const routePath =
+          simplifiedPath.length > 500
+            ? Array.from(
+                { length: 500 },
+                (_, index) =>
+                  simplifiedPath[Math.round((index * (simplifiedPath.length - 1)) / 499)],
+              )
+            : simplifiedPath;
         const nearby = await fetchRouteStations({
           startLat: startCoords.lat,
           startLng: startCoords.lng,
           endLat: endCoords.lat,
           endLng: endCoords.lng,
-          path: downsampleRoute(route.coordinates),
+          path: routePath,
           bufferKm: plan.corridorKm,
         });
 
