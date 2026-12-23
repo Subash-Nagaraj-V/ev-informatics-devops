@@ -79,5 +79,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_station_reports_station_time ON station_reports (stationId, timestamp);
 `);
 
+const reportColumns = db.prepare("PRAGMA table_info(station_reports)").all();
+if (!reportColumns.some((column) => column.name === "reporter_hash")) {
+  db.exec("ALTER TABLE station_reports ADD COLUMN reporter_hash TEXT");
+}
+
 export const STATUSES = ["Available", "Charging", "Fault", "Offline"];
 export const SOURCES = ["simulated", "user-reported"];

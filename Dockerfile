@@ -15,7 +15,7 @@ COPY . .
 # Left unset, it falls back to http://localhost:5000 (src/lib/api.ts), which
 # is exactly right for docker-compose: the browser calls the backend's
 # published port directly, it never goes through the frontend container.
-ARG VITE_API_BASE
+ARG VITE_API_BASE=http://localhost:5000
 ENV VITE_API_BASE=$VITE_API_BASE
 
 RUN npm run build

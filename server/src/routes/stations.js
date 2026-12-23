@@ -1,14 +1,21 @@
 import { Router } from "express";
 import { db, STATUSES } from "../db/index.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 import {
   checkProximity,
   getConfidence,
+  hashReporterIp,
   recordConfirmation,
   recordReportAndResolve,
   PROXIMITY_ERROR_MESSAGE,
 } from "../services/reports.js";
 
 const router = Router();
+const reportLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 10,
+  message: "Too many reports. Please wait a minute.",
+});
 
 export function formatStationResponse(station) {
   if (!station) return null;
@@ -42,9 +49,17 @@ function getStationOr404(req, res) {
 }
 
 function parseLatLng(body) {
-  const lat = Number(body?.lat);
-  const lng = Number(body?.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const { lat, lng } = body ?? {};
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < 6 ||
+    lat > 37 ||
+    lng < 68 ||
+    lng > 98
+  ) {
+    return null;
+  }
   return { lat, lng };
 }
 
@@ -65,7 +80,7 @@ router.get("/stations/:id/confidence", (req, res) => {
   res.json(getConfidence(station, new Date()));
 });
 
-router.post("/stations/:id/confirm", (req, res) => {
+router.post("/stations/:id/confirm", reportLimiter, (req, res) => {
   const coords = parseLatLng(req.body);
   if (!coords) return res.status(400).json({ error: "lat and lng are required numbers" });
 
@@ -78,11 +93,18 @@ router.post("/stations/:id/confirm", (req, res) => {
   }
 
   const now = new Date();
-  const confidence = recordConfirmation(station, coords.lat, coords.lng, distanceMeters, now);
+  const confidence = recordConfirmation(
+    station,
+    coords.lat,
+    coords.lng,
+    distanceMeters,
+    hashReporterIp(req.ip || "unknown"),
+    now,
+  );
   res.json({ distanceMeters, confidence });
 });
 
-router.post("/stations/:id/report", (req, res) => {
+router.post("/stations/:id/report", reportLimiter, (req, res) => {
   const { status } = req.body ?? {};
   if (!STATUSES.includes(status)) {
     return res.status(400).json({ error: `status must be one of: ${STATUSES.join(", ")}` });
@@ -106,6 +128,7 @@ router.post("/stations/:id/report", (req, res) => {
     coords.lat,
     coords.lng,
     distanceMeters,
+    hashReporterIp(req.ip || "unknown"),
     now,
   );
 

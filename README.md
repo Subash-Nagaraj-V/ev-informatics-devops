@@ -93,6 +93,7 @@ Planner share URLs use `start` and `dest` labels, `startLat`, `startLng`, `destL
 | `DATA_DIR` | `server/src/db` | Directory for database and cached data. |
 | `CORS_ORIGIN` | Unset (open) | Comma-separated list of origins to restrict CORS access. |
 | `TRUST_PROXY` | Off when unset | Number of proxy hops, `true`, or a subnet. Set to `1` behind one ingress or proxy so the geocode rate limit sees real client IPs. |
+| `REPORT_SALT` | Unset | Secret appended to client IPs before hashing report identities; set a stable, private value in production. |
 | `ENABLE_SIMULATOR` | `true` | Set to `false` or `0` to disable the simulator and retention job. |
 | `EVENT_RETENTION_DAYS` | `28` | Days to retain status events. |
 | `HISTORY_DAYS` | `28` | Seed history length in days (1–365); seed only. |

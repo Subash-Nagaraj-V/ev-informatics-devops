@@ -13,6 +13,10 @@ import { metricsHandler, metricsMiddleware } from "./middleware/metrics.js";
 
 const PORT = process.env.PORT || 5000;
 
+if (!process.env.REPORT_SALT) {
+  console.warn("REPORT_SALT is unset; reporter hashes will not be protected by a secret salt.");
+}
+
 const { count: stationCount } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
 if (stationCount === 0) {
   console.log("No stations in the database. Run `npm run seed` first.");
@@ -41,7 +45,7 @@ if (corsOpen) {
   app.use(cors({ origin: corsOrigins }));
   console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
 }
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "200kb" }));
 app.use(metricsMiddleware);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
@@ -63,6 +67,12 @@ app.use("/api", metaRouter);
 app.use("/api", geocodeRouter);
 
 app.use((err, req, res, next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON request body" });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body is too large" });
+  }
   console.error(err);
   res.status(500).json({ error: "Internal server error" });
 });
