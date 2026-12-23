@@ -1,4 +1,6 @@
-const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
+const GEOCODER_URL = (
+  process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org/search"
+).replace(/\/+$/, "");
 // Nominatim's usage policy requires a descriptive User-Agent identifying the
 // application — browsers refuse to let client-side JS set this header at
 // all, which is exactly why this call lives on the server instead of being
@@ -516,7 +518,7 @@ function findFuzzyCityMatches(query) {
 }
 
 async function fetchNominatim(query) {
-  const url = `${NOMINATIM_URL}?q=${encodeURIComponent(query)}&format=json&countrycodes=in&limit=10&addressdetails=1&namedetails=1`;
+  const url = `${GEOCODER_URL}?q=${encodeURIComponent(query)}&format=json&countrycodes=in&limit=10&addressdetails=1&namedetails=1`;
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
     signal: AbortSignal.timeout(8000),

@@ -24,6 +24,11 @@ export const INDIA_ZOOM = 6;
 // below it, individual markers are usually clustered anyway.
 const LABEL_ALWAYS_VISIBLE_ZOOM = 13;
 const MARKER_SIZE = 30;
+const TILE_URL =
+  import.meta.env.VITE_TILE_URL || "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION =
+  import.meta.env.VITE_TILE_ATTRIBUTION ||
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export interface MapStop {
   lat: number;
@@ -351,12 +356,7 @@ function MapInner({
         maxZoom={19}
         className="h-full w-full"
       >
-        {basemap === "street" && (
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-        )}
+        {basemap === "street" && <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} />}
 
         {basemap === "satellite" && (
           <TileLayer

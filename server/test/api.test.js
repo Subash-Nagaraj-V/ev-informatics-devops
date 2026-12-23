@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { get as httpGet } from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { after, before, test } from "node:test";
+import { getIndiaTimeParts } from "../src/services/statusPatterns.js";
 
 const SERVER_DIR = process.cwd();
 const DB_SOURCE_DIR = path.join(SERVER_DIR, "src", "db");
@@ -37,6 +39,8 @@ function waitForExit(proc) {
 async function startServer({ dataDir, port, env = {} }) {
   const serverEnv = {
     ...process.env,
+    NODE_ENV: "test",
+    METRICS_TOKEN: "",
     ...env,
     DATA_DIR: dataDir,
     PORT: String(port),
@@ -195,6 +199,34 @@ test("GET /metrics exposes Prometheus and default process metrics", async () => 
   assert.ok(metrics.includes("process_cpu_user_seconds_total"));
 });
 
+test("production metrics require a configured bearer token", async () => {
+  const noTokenDir = makeTempDir();
+  const noTokenPort = randomPort();
+  const noTokenServer = await startServer({
+    dataDir: noTokenDir,
+    port: noTokenPort,
+    env: { NODE_ENV: "production", METRICS_TOKEN: "" },
+  });
+  const noTokenResponse = await fetch(`http://127.0.0.1:${noTokenPort}/metrics`);
+  assert.equal(noTokenResponse.status, 404);
+
+  const tokenDir = makeTempDir();
+  const tokenPort = randomPort();
+  const tokenServer = await startServer({
+    dataDir: tokenDir,
+    port: tokenPort,
+    env: { NODE_ENV: "production", METRICS_TOKEN: "metrics-test-secret" },
+  });
+  const metricsUrl = `http://127.0.0.1:${tokenPort}/metrics`;
+  const unauthorizedResponse = await fetch(metricsUrl);
+  assert.equal(unauthorizedResponse.status, 401);
+  const authorizedResponse = await fetch(metricsUrl, {
+    headers: { Authorization: "Bearer metrics-test-secret" },
+  });
+  assert.equal(authorizedResponse.status, 200);
+  await Promise.all([noTokenServer.stop(), tokenServer.stop()]);
+});
+
 test("GET /api/ready reports the seeded database ready", async () => {
   const response = await fetch(`${baseUrl}/api/ready`);
   assert.equal(response.status, 200);
@@ -204,6 +236,7 @@ test("GET /api/ready reports the seeded database ready", async () => {
 test("stations and meta return the seeded station count", async () => {
   const response = await fetch(`${baseUrl}/api/stations`);
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "public, max-age=30");
   const stations = await response.json();
   assert.ok(Array.isArray(stations));
   assert.ok(stations.length > 1800, `expected more than 1800 stations, got ${stations.length}`);
@@ -213,8 +246,38 @@ test("stations and meta return the seeded station count", async () => {
 
   const metaResponse = await fetch(`${baseUrl}/api/meta`);
   assert.equal(metaResponse.status, 200);
+  assert.equal(metaResponse.headers.get("cache-control"), "public, max-age=30");
   const meta = await metaResponse.json();
   assert.equal(meta.totalStations, stations.length);
+});
+
+test("GET /api/stations is gzip-compressed when requested", async () => {
+  const response = await new Promise((resolve, reject) => {
+    const req = httpGet(
+      `${baseUrl}/api/stations`,
+      { headers: { "Accept-Encoding": "gzip" } },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve(res));
+      },
+    );
+    req.on("error", reject);
+  });
+  assert.equal(response.headers["content-encoding"], "gzip");
+});
+
+test("getIndiaTimeParts uses Asia/Kolkata across UTC day boundaries", () => {
+  const originalTimezone = process.env.TZ;
+  process.env.TZ = "UTC";
+  try {
+    assert.deepEqual(getIndiaTimeParts(new Date("2026-12-23T20:00:00Z")), {
+      hourOfDay: 1,
+      dayOfWeek: 4,
+    });
+  } finally {
+    if (originalTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimezone;
+  }
 });
 
 test("POST /api/route-stations returns stations ordered along the route", async () => {

@@ -5,7 +5,8 @@ export interface RouteResult {
   source: "osrm" | "straight-line";
 }
 
-const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
+const OSRM_BASE =
+  import.meta.env.VITE_OSRM_URL || "https://router.project-osrm.org/route/v1/driving";
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371;

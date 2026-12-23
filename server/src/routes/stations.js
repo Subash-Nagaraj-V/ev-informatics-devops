@@ -64,6 +64,7 @@ function parseLatLng(body) {
 }
 
 router.get("/stations", (req, res) => {
+  res.set("Cache-Control", "public, max-age=30");
   const rawStations = db.prepare("SELECT * FROM stations ORDER BY id ASC").all();
   res.json(rawStations.map(formatStationResponse));
 });
