@@ -1,0 +1,94 @@
+services:
+  seed:
+    image: ev-informatics-backend:prod
+    build:
+      context: ../server
+    pull_policy: never
+    volumes:
+      - backend-data:/app/data
+    command:
+      - sh
+      - -c
+      - cp -n src/db/ocm-raw-cache.json src/db/overpass-cache.json /app/data/ && node src/db/seed.js
+    environment:
+      OCM_API_KEY: ""
+      HISTORY_DAYS: ${HISTORY_DAYS:-28}
+    restart: "no"
+
+  backend:
+    image: ev-informatics-backend:prod
+    build:
+      context: ../server
+    expose:
+      - "5000"
+    environment:
+      PORT: "5000"
+      NODE_ENV: production
+      TRUST_PROXY: "1"
+      TZ: Asia/Kolkata
+      CORS_ORIGIN: https://${SITE_DOMAIN}
+      REPORT_SALT: ${REPORT_SALT}
+      METRICS_TOKEN: ${METRICS_TOKEN}
+      NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL}
+    volumes:
+      - backend-data:/app/data
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:5000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      args:
+        VITE_API_BASE: ""
+        VITE_OSRM_URL: ${VITE_OSRM_URL:-https://router.project-osrm.org/route/v1/driving}
+        VITE_TILE_URL: ${VITE_TILE_URL:-https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png}
+        VITE_TILE_ATTRIBUTION: '${VITE_TILE_ATTRIBUTION:-&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors}'
+    expose:
+      - "3000"
+    environment:
+      PORT: "3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:
+  caddy-data:
+  caddy-config:

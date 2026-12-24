@@ -40,3 +40,8 @@ report*.json
 data/
 test-results/
 playwright-report/
+deploy/.env.production
+.env.production
+*.pem
+*.key
+ev-backups/
