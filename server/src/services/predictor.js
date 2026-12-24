@@ -1,4 +1,5 @@
 import { db } from "../db/index.js";
+import { getIndiaTimeParts } from "./statusPatterns.js";
 
 const DEFAULT_WAIT_MINUTES = 20;
 const MIN_SAMPLES_FOR_FULL_CONFIDENCE = 8;
@@ -16,8 +17,7 @@ export function predictWait(stationId) {
   }
 
   const now = new Date();
-  const dayOfWeek = now.getDay();
-  const hourOfDay = now.getHours();
+  const { dayOfWeek, hourOfDay } = getIndiaTimeParts(now);
 
   const events = db
     .prepare(
@@ -31,8 +31,10 @@ export function predictWait(stationId) {
 
   const matchIndexes = [];
   events.forEach((e, idx) => {
-    const ts = new Date(e.timestamp);
-    if (ts.getDay() === dayOfWeek && ts.getHours() === hourOfDay) matchIndexes.push(idx);
+    const { dayOfWeek: eventDay, hourOfDay: eventHour } = getIndiaTimeParts(
+      new Date(e.timestamp),
+    );
+    if (eventDay === dayOfWeek && eventHour === hourOfDay) matchIndexes.push(idx);
   });
 
   const occupiedMatches = matchIndexes.filter((idx) => events[idx].status !== "Available");

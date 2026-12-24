@@ -1,18 +1,25 @@
 import cron from "node-cron";
 import { db } from "../db/index.js";
-import { weightedRandomStatus } from "./statusPatterns.js";
+import { getIndiaTimeParts, weightedRandomStatus } from "./statusPatterns.js";
 
 // How long a user report/consensus holds before the simulator resumes
 // control — shared with services/reports.js so both agree on one duration.
 export const REPORT_DURATION_MS = 20 * 60 * 1000; // 20 minutes
 
 export function logStatusEvent(stationId, status, timestamp) {
+  const { dayOfWeek, hourOfDay } = getIndiaTimeParts(timestamp);
   db.prepare(
     `
     INSERT INTO status_events (stationId, status, timestamp, dayOfWeek, hourOfDay)
     VALUES (?, ?, ?, ?, ?)
   `,
-  ).run(stationId, status, timestamp.toISOString(), timestamp.getDay(), timestamp.getHours());
+  ).run(
+    stationId,
+    status,
+    timestamp.toISOString(),
+    dayOfWeek,
+    hourOfDay,
+  );
 }
 
 function revertExpiredReports(now) {
@@ -26,7 +33,8 @@ function revertExpiredReports(now) {
     .all(now.toISOString());
 
   for (const { id } of expired) {
-    const status = weightedRandomStatus(now.getHours(), now.getDay());
+    const { dayOfWeek, hourOfDay } = getIndiaTimeParts(now);
+    const status = weightedRandomStatus(hourOfDay, dayOfWeek);
     db.prepare(
       `
       UPDATE stations
@@ -47,9 +55,10 @@ function driftSimulatedStations(now, fraction) {
 
   // Shuffle and take a slice so ~fraction of stations update each tick.
   const shuffled = [...simulated].sort(() => Math.random() - 0.5).slice(0, sampleSize);
+  const { dayOfWeek, hourOfDay } = getIndiaTimeParts(now);
 
   for (const station of shuffled) {
-    const status = weightedRandomStatus(now.getHours(), now.getDay());
+    const status = weightedRandomStatus(hourOfDay, dayOfWeek);
     db.prepare(`UPDATE stations SET currentStatus = ?, lastUpdated = ? WHERE id = ?`).run(
       status,
       now.toISOString(),
