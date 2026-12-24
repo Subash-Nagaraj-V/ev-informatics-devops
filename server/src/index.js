@@ -1,6 +1,8 @@
 import "dotenv/config";
+import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
 import cors from "cors";
+import compression from "compression";
 import { db } from "./db/index.js";
 import stationsRouter from "./routes/stations.js";
 import predictRouter from "./routes/predict.js";
@@ -12,6 +14,10 @@ import { startRetention } from "./services/retention.js";
 import { metricsHandler, metricsMiddleware } from "./middleware/metrics.js";
 
 const PORT = process.env.PORT || 5000;
+
+if (!process.env.REPORT_SALT) {
+  console.warn("REPORT_SALT is unset; reporter hashes will not be protected by a secret salt.");
+}
 
 const { count: stationCount } = db.prepare("SELECT COUNT(*) AS count FROM stations").get();
 if (stationCount === 0) {
@@ -35,14 +41,24 @@ const corsOrigins = (process.env.CORS_ORIGIN || "")
   .map((o) => o.trim())
   .filter(Boolean);
 const corsOpen = corsOrigins.length === 0 || corsOrigins.includes("*");
+if (process.env.NODE_ENV === "production" && !process.env.CORS_ORIGIN?.trim()) {
+  console.warn("CORS_ORIGIN is unset in production; cross-origin requests are allowed.");
+}
 if (corsOpen) {
   app.use(cors());
 } else {
   app.use(cors({ origin: corsOrigins }));
   console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
 }
-app.use(express.json({ limit: "1mb" }));
+app.use(compression());
+app.use(express.json({ limit: "200kb" }));
 app.use(metricsMiddleware);
+app.use((req, res, next) => {
+  if (req.method === "GET" && req.path === "/api/meta") {
+    res.set("Cache-Control", "public, max-age=30");
+  }
+  next();
+});
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.get("/api/ready", (req, res) => {
@@ -55,7 +71,25 @@ app.get("/api/ready", (req, res) => {
     return res.status(503).json({ status: "not-ready" });
   }
 });
-app.get("/metrics", metricsHandler);
+app.get("/metrics", (req, res, next) => {
+  if (process.env.NODE_ENV !== "production") return metricsHandler(req, res, next);
+
+  const configuredToken = process.env.METRICS_TOKEN;
+  if (!configuredToken) return res.sendStatus(404);
+
+  const match = /^Bearer (.+)$/.exec(req.get("Authorization") ?? "");
+  const providedToken = match?.[1] ?? "";
+  const expectedBytes = Buffer.from(configuredToken);
+  const providedBytes = Buffer.from(providedToken);
+  const tokenMatches = timingSafeEqual(
+    createHash("sha256").update(providedBytes).digest(),
+    createHash("sha256").update(expectedBytes).digest(),
+  );
+  if (providedBytes.length !== expectedBytes.length || !tokenMatches) {
+    return res.sendStatus(401);
+  }
+  return metricsHandler(req, res, next);
+});
 app.use("/api", stationsRouter);
 app.use("/api", predictRouter);
 app.use("/api", routeStationsRouter);
@@ -63,6 +97,12 @@ app.use("/api", metaRouter);
 app.use("/api", geocodeRouter);
 
 app.use((err, req, res, next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON request body" });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body is too large" });
+  }
   console.error(err);
   res.status(500).json({ error: "Internal server error" });
 });

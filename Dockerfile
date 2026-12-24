@@ -15,8 +15,14 @@ COPY . .
 # Left unset, it falls back to http://localhost:5000 (src/lib/api.ts), which
 # is exactly right for docker-compose: the browser calls the backend's
 # published port directly, it never goes through the frontend container.
-ARG VITE_API_BASE
+ARG VITE_API_BASE=http://localhost:5000
 ENV VITE_API_BASE=$VITE_API_BASE
+ARG VITE_OSRM_URL=https://router.project-osrm.org/route/v1/driving
+ENV VITE_OSRM_URL=$VITE_OSRM_URL
+ARG VITE_TILE_URL=https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
+ENV VITE_TILE_URL=$VITE_TILE_URL
+ARG VITE_TILE_ATTRIBUTION='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+ENV VITE_TILE_ATTRIBUTION=$VITE_TILE_ATTRIBUTION
 
 RUN npm run build
 

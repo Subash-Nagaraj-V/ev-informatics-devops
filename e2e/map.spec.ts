@@ -31,6 +31,7 @@ test("map shows the seeded network, clusters, and working filters", async ({ pag
   await expect(
     page.getByText(`Showing ${count} of ${count} stations`, { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Status is simulated unless a driver reports it.")).toBeVisible();
   // MapView gives its custom Leaflet cluster icons this wrapper class.
   await expect(page.locator(".ev-cluster-wrapper").first()).toBeVisible();
 

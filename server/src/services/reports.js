@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { db } from "../db/index.js";
 import { haversineMeters } from "./geo.js";
 import { logStatusEvent, REPORT_DURATION_MS } from "./simulator.js";
@@ -5,24 +6,44 @@ import { logStatusEvent, REPORT_DURATION_MS } from "./simulator.js";
 export const MAX_REPORT_DISTANCE_METERS = 500;
 export const CONSENSUS_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 export const PROXIMITY_ERROR_MESSAGE = "You must be near this station to report its status";
-// A rapid double-click (or a retried request) submitting the *same* status
-// for the *same* station within this window is treated as one report, not
-// two — otherwise a single accidental double-click could supply both votes
-// the consensus rule (below) requires from two independent reporters.
-const DUPLICATE_REPORT_WINDOW_MS = 5000;
+const DUPLICATE_REPORT_WINDOW_MS = 60 * 60 * 1000;
+
+export function hashReporterIp(ip) {
+  return createHash("sha256")
+    .update(`${ip}${process.env.REPORT_SALT ?? ""}`)
+    .digest("hex");
+}
 
 export function checkProximity(station, userLat, userLng) {
   const distanceMeters = haversineMeters(station.lat, station.lng, userLat, userLng);
   return { withinRange: distanceMeters <= MAX_REPORT_DISTANCE_METERS, distanceMeters };
 }
 
-function recordReport(stationId, type, status, userLat, userLng, distanceMeters, now) {
+function recordReport(
+  stationId,
+  type,
+  status,
+  userLat,
+  userLng,
+  distanceMeters,
+  reporterHash,
+  now,
+) {
   db.prepare(
     `
-    INSERT INTO station_reports (stationId, type, status, userLat, userLng, distanceMeters, timestamp)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO station_reports (stationId, type, status, userLat, userLng, distanceMeters, timestamp, reporter_hash)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `,
-  ).run(stationId, type, status, userLat, userLng, distanceMeters, now.toISOString());
+  ).run(
+    stationId,
+    type,
+    status,
+    userLat,
+    userLng,
+    distanceMeters,
+    now.toISOString(),
+    reporterHash,
+  );
 }
 
 // How many "confirm" votes the station's *current* status has received
@@ -40,8 +61,24 @@ export function getConfidence(station, now) {
   return { status: station.currentStatus, count };
 }
 
-export function recordConfirmation(station, userLat, userLng, distanceMeters, now) {
-  recordReport(station.id, "confirm", station.currentStatus, userLat, userLng, distanceMeters, now);
+export function recordConfirmation(
+  station,
+  userLat,
+  userLng,
+  distanceMeters,
+  reporterHash,
+  now,
+) {
+  recordReport(
+    station.id,
+    "confirm",
+    station.currentStatus,
+    userLat,
+    userLng,
+    distanceMeters,
+    reporterHash,
+    now,
+  );
   return getConfidence(station, now);
 }
 
@@ -57,6 +94,7 @@ export function recordReportAndResolve(
   userLat,
   userLng,
   distanceMeters,
+  reporterHash,
   now,
 ) {
   const dedupeWindowStart = new Date(now.getTime() - DUPLICATE_REPORT_WINDOW_MS).toISOString();
@@ -64,20 +102,30 @@ export function recordReportAndResolve(
     .prepare(
       `
       SELECT 1 FROM station_reports
-      WHERE stationId = ? AND type = 'report' AND status = ? AND timestamp >= ?
+      WHERE stationId = ? AND type = 'report' AND reporter_hash = ? AND timestamp >= ?
       LIMIT 1
     `,
     )
-    .get(station.id, reportedStatus, dedupeWindowStart);
-  if (!recentDuplicate) {
-    recordReport(station.id, "report", reportedStatus, userLat, userLng, distanceMeters, now);
+    .get(station.id, reporterHash, dedupeWindowStart);
+  if (recentDuplicate) {
+    return { winningStatus: station.currentStatus, isConsensus: false };
   }
+  recordReport(
+    station.id,
+    "report",
+    reportedStatus,
+    userLat,
+    userLng,
+    distanceMeters,
+    reporterHash,
+    now,
+  );
 
   const windowStart = new Date(now.getTime() - CONSENSUS_WINDOW_MS).toISOString();
   const tally = db
     .prepare(
       `
-      SELECT status, COUNT(*) AS count FROM station_reports
+      SELECT status, COUNT(DISTINCT reporter_hash) AS count FROM station_reports
       WHERE stationId = ? AND type = 'report' AND timestamp >= ?
       GROUP BY status
     `,

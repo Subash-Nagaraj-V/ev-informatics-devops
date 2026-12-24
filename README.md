@@ -47,6 +47,13 @@ reporting, and wait-time predictions all work out of the box.
 [DOCKER.md](DOCKER.md) for details (persistence, deploying off localhost,
 running each image individually).
 
+## Production notes
+
+The public OpenStreetMap tile and Nominatim services have usage limits. Before
+serving real traffic, configure a hosted provider with an API key for
+autocomplete search and heavy routing rather than relying on public
+OpenStreetMap or OSRM demo endpoints.
+
 ## End-to-end tests
 
 Run `npm run e2e:install` once to install Chromium, then `npm run e2e` to run the end-to-end suite. Use `npx playwright show-report` to view the report.
@@ -90,15 +97,27 @@ Planner share URLs use `start` and `dest` labels, `startLat`, `startLng`, `destL
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `5000` | Port the server listens on. |
+| `NODE_ENV` | `development` | Set to `production` to enable production CORS warnings and protect `/metrics`. |
 | `DATA_DIR` | `server/src/db` | Directory for database and cached data. |
 | `CORS_ORIGIN` | Unset (open) | Comma-separated list of origins to restrict CORS access. |
 | `TRUST_PROXY` | Off when unset | Number of proxy hops, `true`, or a subnet. Set to `1` behind one ingress or proxy so the geocode rate limit sees real client IPs. |
+| `REPORT_SALT` | Unset | Secret appended to client IPs before hashing report identities; set a stable, private value in production. |
+| `METRICS_TOKEN` | Unset | Bearer token required to access `/metrics` in production; metrics are hidden if unset. |
+| `GEOCODER_URL` | `https://nominatim.openstreetmap.org/search` | Nominatim-compatible search endpoint used by the server. |
 | `ENABLE_SIMULATOR` | `true` | Set to `false` or `0` to disable the simulator and retention job. |
 | `EVENT_RETENTION_DAYS` | `28` | Days to retain status events. |
 | `HISTORY_DAYS` | `28` | Seed history length in days (1–365); seed only. |
 | `OCM_API_KEY` | Optional | Without it, the seed uses the committed cache. |
 | `NOMINATIM_CONTACT_EMAIL` | Unset | Set this to your email address for Nominatim requests. |
 | `ALLOW_SCHEMA_RESET` | Unset | Set to `true` to drop `stations` and `status_events` when the schema is old; use with care. |
+
+## Environment variables (frontend build)
+
+| Name | Default | Purpose |
+| --- | --- | --- |
+| `VITE_OSRM_URL` | `https://router.project-osrm.org/route/v1/driving` | Routing API base used by the trip planner. |
+| `VITE_TILE_URL` | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` | Street-map tile URL. |
+| `VITE_TILE_ATTRIBUTION` | OpenStreetMap contributors | Attribution text for the street-map tiles. |
 
 ## API
 

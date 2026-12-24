@@ -77,6 +77,20 @@ docker build --build-arg VITE_API_BASE=https://api.yourdomain.com -t ev-frontend
 
 and make sure the backend's CORS (`server/src/index.js`, currently
 allow-all via the `cors` package's defaults) and published port match.
+Compose accepts the same setting from the environment, defaulting to
+`http://localhost:5000`. An empty value is only appropriate when the frontend
+serves `/api` from the same domain:
+
+```sh
+VITE_API_BASE= docker compose build frontend
+```
+
+After building with the default, verify the client bundle includes the local
+API address:
+
+```sh
+docker compose build frontend && docker compose run --rm --no-deps --entrypoint sh frontend -c "grep -R -F 'http://localhost:5000' /app/dist/client"
+```
 
 ## Running one container without Compose
 
