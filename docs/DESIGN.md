@@ -1,6 +1,6 @@
 # Design system
 
-This guide describes the existing visual conventions in `src/styles.css` and the current EV
+This guide describes the existing visual conventions in `frontend/src/styles.css` and the current EV
 components. It is a reference for adding UI that looks like the rest of the application.
 
 ## Landing page
@@ -12,7 +12,7 @@ actual map and planner behavior, with responsive image/text alternation and visi
 
 ## Palette and type
 
-The design tokens are defined in OKLCH in `src/styles.css` and exposed as Tailwind color utilities.
+The design tokens are defined in OKLCH in `frontend/src/styles.css` and exposed as Tailwind color utilities.
 The main light palette is warm off-white paper, white cards, dark green text, and a deep green
 primary.
 
