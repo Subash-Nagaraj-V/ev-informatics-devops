@@ -66,7 +66,7 @@ Run `openssl rand -hex 32` to generate secrets.
 | --- | --- | --- |
 | `PORT` | `5000` | Port the server listens on. |
 | `NODE_ENV` | `development` | Runtime mode; production also protects metrics. |
-| `DATA_DIR` | `server/src/db` | Database and cache directory. |
+| `DATA_DIR` | Database: `server/`; caches: `server/src/db/` | Shared database and cache directory when explicitly set. |
 | `CORS_ORIGIN` | Unset (open) | Comma-separated allowed browser origins. |
 | `TRUST_PROXY` | Off | Proxy hops or Express proxy trust setting. |
 | `REPORT_SALT` | Unset | Secret appended to report-device IP hashes. |

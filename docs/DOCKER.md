@@ -7,10 +7,10 @@ This repo runs three Compose services:
 - **`backend`** — Express + SQLite API (real India charging-station data,
   the live-status simulator, crowdsourced reports).
 - **`frontend`** — the TanStack Start frontend, server-rendered by a small
-  Node process (Nitro's `node-server` build — see `vite.config.ts`).
+  Node process (Nitro's `node-server` build — see `frontend/vite.config.ts`).
 
 They don't talk to each other inside Docker's network — the **browser**
-calls the backend directly at its published port (`src/lib/api.ts`'s
+calls the backend directly at its published port (`frontend/src/lib/api.ts`'s
 `API_BASE`, default `http://localhost:5000`). So this is "two sibling
 application containers plus a seed job on one host," not a service mesh.
 
@@ -42,7 +42,7 @@ the image uses `node:22-bookworm-slim` (glibc, not Alpine/musl) so its
 prebuilt binary installs without needing a C++ toolchain. It runs as the
 unprivileged `node` user.
 
-**`Dockerfile`** (frontend, root) — two stages:
+**`frontend/Dockerfile`** — two stages:
 
 1. **builder**: full `npm ci` + `npm run build`. This produces
    `dist/client` (static assets) and `dist/server` (the SSR entrypoint).
@@ -72,7 +72,7 @@ backend won't both be reachable at `localhost` — e.g. a real server with a
 public domain — pass it as a build arg:
 
 ```sh
-docker build --build-arg VITE_API_BASE=https://api.yourdomain.com -t ev-frontend .
+docker build --build-arg VITE_API_BASE=https://api.yourdomain.com -f frontend/Dockerfile -t ev-frontend frontend
 ```
 
 and make sure the backend's CORS (`server/src/index.js`, currently
@@ -103,6 +103,6 @@ docker volume create ev-backend-data
 docker run --rm -v ev-backend-data:/app/data ev-backend sh -c "cp -n src/db/ocm-raw-cache.json src/db/overpass-cache.json /app/data/ && node src/db/seed.js"
 docker run --rm -p 5000:5000 -v ev-backend-data:/app/data ev-backend
 
-docker build -t ev-frontend .
+docker build -t ev-frontend -f frontend/Dockerfile frontend
 docker run --rm -p 8080:3000 ev-frontend
 ```

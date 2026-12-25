@@ -45,3 +45,14 @@ deploy/.env.production
 *.pem
 *.key
 ev-backups/
+
+# Relocated frontend build and browser-test output
+frontend/dist/
+frontend/.output/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+
+# Backend dependencies and local SQLite files
+server/node_modules/
+server/data.db*

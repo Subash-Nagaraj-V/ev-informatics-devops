@@ -5,9 +5,7 @@ dist-ssr
 .vinxi
 .tanstack
 .nitro
-server
 .git
-.claude
 *.log
 .env
 .env.local

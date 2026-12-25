@@ -234,7 +234,9 @@ error if shutdown does not complete in time.
 - **API tests:** `cd server && npm test` runs Node's built-in `node:test` suite. It creates a
   temporary database, seeds it from copied caches, starts a test server, checks endpoints, and
   cleans up.
-- **Browser tests:** `npm run e2e:install` installs Chromium and `npm run e2e` runs Playwright. The
+- **Browser tests:** `cd frontend && npm run e2e:install` installs Chromium;
+  `cd frontend && npm run e2e` runs Playwright, and
+  `cd frontend && npm run shots` captures screenshots. The
   Playwright web servers seed a temporary database and start the frontend and API. Tests use the
   real local API/database; planner geocoding, OSRM, and map tile requests are intercepted by the
   test helper.
