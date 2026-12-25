@@ -11,7 +11,8 @@ COPY . .
 
 # Baked into the client bundle at build time — override for a real deployment
 # where the frontend and backend live on different hosts, e.g.:
-#   docker build --build-arg VITE_API_BASE=https://api.example.com .
+#   docker build --build-arg VITE_API_BASE=https://api.example.com \
+#     -f frontend/Dockerfile frontend
 # Left unset, it falls back to http://localhost:5000 (src/lib/api.ts), which
 # is exactly right for docker-compose: the browser calls the backend's
 # published port directly, it never goes through the frontend container.

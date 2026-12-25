@@ -19,10 +19,10 @@ Clone the repository, then run the backend setup:
 cd server && npm ci && npm run seed && npm start
 ```
 
-In a second terminal, from the repository root, run:
+In a second terminal, install and run the frontend:
 
 ```bash
-npm ci && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 
 ## Docker
@@ -34,8 +34,16 @@ docker compose up --build
 ## Tests
 
 ```bash
-npm run check
+cd frontend && npm run check
 cd server && npm test
+```
+
+For browser tests or screenshots:
+
+```bash
+cd frontend && npm run e2e:install
+cd frontend && npm run e2e
+cd frontend && npm run shots
 ```
 
 ## Docs
@@ -43,6 +51,7 @@ cd server && npm test
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design](docs/DESIGN.md)
 - [Deployment](docs/DEPLOY.md)
+- [Docker](docs/DOCKER.md)
 
 ## Data
 
