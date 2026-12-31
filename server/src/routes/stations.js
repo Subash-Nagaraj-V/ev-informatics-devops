@@ -64,7 +64,7 @@ function parseLatLng(body) {
 }
 
 router.get("/stations", (req, res) => {
-  res.set("Cache-Control", "public, max-age=30");
+  res.set("Cache-Control", "no-cache");
   const rawStations = db.prepare("SELECT * FROM stations ORDER BY id ASC").all();
   res.json(rawStations.map(formatStationResponse));
 });
@@ -94,15 +94,13 @@ router.post("/stations/:id/confirm", reportLimiter, (req, res) => {
   }
 
   const now = new Date();
-  const confidence = recordConfirmation(
+  const { confidence, outcome } = recordConfirmation(
     station,
-    coords.lat,
-    coords.lng,
-    distanceMeters,
+    Math.round(distanceMeters),
     hashReporterIp(req.ip || "unknown"),
     now,
   );
-  res.json({ distanceMeters, confidence });
+  res.json({ accepted: true, outcome, distanceMeters: Math.round(distanceMeters), confidence });
 });
 
 router.post("/stations/:id/report", reportLimiter, (req, res) => {
@@ -123,20 +121,20 @@ router.post("/stations/:id/report", reportLimiter, (req, res) => {
   }
 
   const now = new Date();
-  const { winningStatus, isConsensus } = recordReportAndResolve(
+  const { winningStatus, isConsensus, outcome } = recordReportAndResolve(
     station,
     status,
-    coords.lat,
-    coords.lng,
-    distanceMeters,
+    Math.round(distanceMeters),
     hashReporterIp(req.ip || "unknown"),
     now,
   );
 
   const updated = db.prepare("SELECT * FROM stations WHERE id = ?").get(req.params.id);
   res.json({
+    accepted: true,
+    outcome,
     ...formatStationResponse(updated),
-    distanceMeters,
+    distanceMeters: Math.round(distanceMeters),
     isConsensus,
     appliedStatus: winningStatus,
   });

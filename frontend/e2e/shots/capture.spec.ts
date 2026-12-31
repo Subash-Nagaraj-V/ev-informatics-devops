@@ -67,7 +67,7 @@ async function openPlannedTrip(
   await page.setViewportSize({ width, height });
   await mockGeocode(page);
   await page.goto("/planner", { waitUntil: "domcontentloaded" });
-  const searchPlaceholder = "Type at least 3 characters… (e.g. Trichy, Madurai)";
+  const searchPlaceholder = "Type at least 2 characters… (e.g. Trichy, Madurai)";
   for (const [index, place] of [start, destination].entries()) {
     await openCombobox(page.getByRole("combobox").nth(index));
     await page.getByPlaceholder(searchPlaceholder).fill(place);

@@ -26,9 +26,9 @@ services:
       NODE_ENV: production
       TRUST_PROXY: "1"
       TZ: Asia/Kolkata
-      CORS_ORIGIN: https://${SITE_DOMAIN}
-      REPORT_SALT: ${REPORT_SALT}
-      METRICS_TOKEN: ${METRICS_TOKEN}
+      CORS_ORIGIN: https://${SITE_DOMAIN:?Set SITE_DOMAIN}
+      REPORT_SALT: ${REPORT_SALT:?Set REPORT_SALT}
+      METRICS_TOKEN: ${METRICS_TOKEN:?Set METRICS_TOKEN}
       NOMINATIM_CONTACT_EMAIL: ${NOMINATIM_CONTACT_EMAIL}
     volumes:
       - backend-data:/app/data

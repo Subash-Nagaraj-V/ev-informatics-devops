@@ -23,6 +23,38 @@ export interface Confidence {
   count: number;
 }
 
+export type ReportOutcome = "created" | "updated" | "unchanged";
+
+export interface ReportResponse extends Station {
+  accepted: true;
+  outcome: ReportOutcome;
+  distanceMeters: number;
+  isConsensus: boolean;
+  appliedStatus: StationStatus;
+}
+
+interface ReportResultEvent {
+  stationId: string;
+  outcome?: ReportOutcome;
+  error?: string;
+}
+
+const REPORT_RESULT_EVENT = "ev-informatics:report-result";
+
+export function subscribeToReportResults(listener: (result: ReportResultEvent) => void) {
+  const handleEvent = (event: Event) => {
+    listener((event as CustomEvent<ReportResultEvent>).detail);
+  };
+  window.addEventListener(REPORT_RESULT_EVENT, handleEvent);
+  return () => window.removeEventListener(REPORT_RESULT_EVENT, handleEvent);
+}
+
+function publishReportResult(result: ReportResultEvent) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(REPORT_RESULT_EVENT, { detail: result }));
+  }
+}
+
 export interface GeocodeResult {
   /** Disambiguated display text, e.g. "Tiruchirappalli, Tiruchirappalli District, Tamil Nadu". */
   label: string;
@@ -57,19 +89,33 @@ export function reportStation(
   status: StationStatus,
   lat: number,
   lng: number,
-): Promise<Station> {
-  return apiFetch(`/api/stations/${id}/report`, {
+): Promise<ReportResponse> {
+  return apiFetch<ReportResponse>(`/api/stations/${id}/report`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status, lat, lng }),
-  });
+  }).then(
+    (result) => {
+      publishReportResult({ stationId: id, outcome: result.outcome });
+      return result;
+    },
+    (error: Error) => {
+      publishReportResult({ stationId: id, error: error.message });
+      throw error;
+    },
+  );
 }
 
 export function confirmStation(
   id: string,
   lat: number,
   lng: number,
-): Promise<{ distanceMeters: number; confidence: Confidence }> {
+): Promise<{
+  accepted: true;
+  outcome: ReportOutcome;
+  distanceMeters: number;
+  confidence: Confidence;
+}> {
   return apiFetch(`/api/stations/${id}/confirm`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -81,8 +127,10 @@ export function fetchConfidence(id: string): Promise<Confidence> {
   return apiFetch(`/api/stations/${id}/confidence`);
 }
 
-export function geocodePlace(query: string): Promise<GeocodeResult[]> {
-  return apiFetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+export function geocodePlace(query: string, mode?: "suggest"): Promise<GeocodeResult[]> {
+  const search = new URLSearchParams({ q: query });
+  if (mode) search.set("mode", mode);
+  return apiFetch(`/api/geocode?${search}`);
 }
 
 export function fetchPrediction(id: string): Promise<PredictionResult> {

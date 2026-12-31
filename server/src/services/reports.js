@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { db } from "../db/index.js";
+import { db, REPORT_COORDINATE_PLACEHOLDER } from "../db/index.js";
 import { haversineMeters } from "./geo.js";
 import { logStatusEvent, REPORT_DURATION_MS } from "./simulator.js";
 
@@ -23,27 +23,59 @@ function recordReport(
   stationId,
   type,
   status,
-  userLat,
-  userLng,
   distanceMeters,
   reporterHash,
   now,
 ) {
+  const timestamp = now.toISOString();
+  const dedupeWindowStart = new Date(now.getTime() - DUPLICATE_REPORT_WINDOW_MS).toISOString();
+  const recent = db.prepare(
+    `SELECT id, status FROM station_reports
+     WHERE stationId = ? AND reporter_hash = ? AND timestamp >= ?
+     ORDER BY timestamp DESC, id DESC LIMIT 1`,
+  ).get(stationId, reporterHash, dedupeWindowStart);
+  const deleteDuplicateReports = () =>
+    db.prepare(
+      `DELETE FROM station_reports
+       WHERE stationId = ? AND reporter_hash = ? AND timestamp >= ? AND id != ?`,
+    ).run(stationId, reporterHash, dedupeWindowStart, recent.id);
+  if (recent?.status === status) {
+    deleteDuplicateReports();
+    return "unchanged";
+  }
+
+  if (recent) {
+    db.prepare(
+      `UPDATE station_reports
+       SET type = ?, status = ?, userLat = ?, userLng = ?, distanceMeters = ?, timestamp = ?
+       WHERE id = ?`,
+    ).run(
+      type,
+      status,
+      REPORT_COORDINATE_PLACEHOLDER,
+      REPORT_COORDINATE_PLACEHOLDER,
+      Math.round(distanceMeters),
+      timestamp,
+      recent.id,
+    );
+    deleteDuplicateReports();
+    return "updated";
+  }
+
   db.prepare(
-    `
-    INSERT INTO station_reports (stationId, type, status, userLat, userLng, distanceMeters, timestamp, reporter_hash)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `,
+    `INSERT INTO station_reports (stationId, type, status, userLat, userLng, distanceMeters, timestamp, reporter_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     stationId,
     type,
     status,
-    userLat,
-    userLng,
-    distanceMeters,
-    now.toISOString(),
+    REPORT_COORDINATE_PLACEHOLDER,
+    REPORT_COORDINATE_PLACEHOLDER,
+    Math.round(distanceMeters),
+    timestamp,
     reporterHash,
   );
+  return "created";
 }
 
 // How many "confirm" votes the station's *current* status has received
@@ -53,33 +85,34 @@ export function getConfidence(station, now) {
   const { count } = db
     .prepare(
       `
-      SELECT COUNT(*) AS count FROM station_reports
-      WHERE stationId = ? AND type = 'confirm' AND status = ? AND timestamp >= ?
+      SELECT COUNT(*) AS count FROM (
+        SELECT type, status,
+          ROW_NUMBER() OVER (PARTITION BY reporter_hash ORDER BY timestamp DESC, id DESC) AS position
+        FROM station_reports
+        WHERE stationId = ? AND reporter_hash IS NOT NULL AND timestamp >= ?
+      )
+      WHERE position = 1 AND type = 'confirm' AND status = ?
     `,
     )
-    .get(station.id, station.currentStatus, windowStart);
+    .get(station.id, windowStart, station.currentStatus);
   return { status: station.currentStatus, count };
 }
 
 export function recordConfirmation(
   station,
-  userLat,
-  userLng,
   distanceMeters,
   reporterHash,
   now,
 ) {
-  recordReport(
+  const outcome = recordReport(
     station.id,
     "confirm",
     station.currentStatus,
-    userLat,
-    userLng,
     distanceMeters,
     reporterHash,
     now,
   );
-  return getConfidence(station, now);
+  return { confidence: getConfidence(station, now), outcome };
 }
 
 /**
@@ -91,42 +124,33 @@ export function recordConfirmation(
 export function recordReportAndResolve(
   station,
   reportedStatus,
-  userLat,
-  userLng,
   distanceMeters,
   reporterHash,
   now,
 ) {
-  const dedupeWindowStart = new Date(now.getTime() - DUPLICATE_REPORT_WINDOW_MS).toISOString();
-  const recentDuplicate = db
-    .prepare(
-      `
-      SELECT 1 FROM station_reports
-      WHERE stationId = ? AND type = 'report' AND reporter_hash = ? AND timestamp >= ?
-      LIMIT 1
-    `,
-    )
-    .get(station.id, reporterHash, dedupeWindowStart);
-  if (recentDuplicate) {
-    return { winningStatus: station.currentStatus, isConsensus: false };
-  }
-  recordReport(
+  const outcome = recordReport(
     station.id,
     "report",
     reportedStatus,
-    userLat,
-    userLng,
     distanceMeters,
     reporterHash,
     now,
   );
+  if (outcome === "unchanged") {
+    return { winningStatus: station.currentStatus, isConsensus: false, outcome };
+  }
 
   const windowStart = new Date(now.getTime() - CONSENSUS_WINDOW_MS).toISOString();
   const tally = db
     .prepare(
       `
-      SELECT status, COUNT(DISTINCT reporter_hash) AS count FROM station_reports
-      WHERE stationId = ? AND type = 'report' AND timestamp >= ?
+      SELECT status, COUNT(*) AS count FROM (
+        SELECT type, status, reporter_hash,
+          ROW_NUMBER() OVER (PARTITION BY reporter_hash ORDER BY timestamp DESC, id DESC) AS position
+        FROM station_reports
+        WHERE stationId = ? AND reporter_hash IS NOT NULL AND timestamp >= ?
+      )
+      WHERE position = 1 AND type = 'report'
       GROUP BY status
     `,
     )
@@ -145,5 +169,5 @@ export function recordReportAndResolve(
   ).run(winningStatus, now.toISOString(), expiresAt.toISOString(), station.id);
   logStatusEvent(station.id, winningStatus, now);
 
-  return { winningStatus, isConsensus: !!consensus };
+  return { winningStatus, isConsensus: !!consensus, outcome };
 }

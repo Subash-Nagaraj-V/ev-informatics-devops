@@ -46,7 +46,7 @@ async function startServer({ dataDir, port, env = {} }) {
     PORT: String(port),
     ENABLE_SIMULATOR: "false",
     OCM_API_KEY: "",
-    CORS_ORIGIN: "",
+    CORS_ORIGIN: env.CORS_ORIGIN ?? "",
   };
   if (env.TRUST_PROXY === null) delete serverEnv.TRUST_PROXY;
 
@@ -227,6 +227,22 @@ test("production metrics require a configured bearer token", async () => {
   await Promise.all([noTokenServer.stop(), tokenServer.stop()]);
 });
 
+test("production without CORS_ORIGIN sends no CORS allow-origin header", async () => {
+  const dataDir = makeTempDir();
+  const port = randomPort();
+  const server = await startServer({
+    dataDir,
+    port,
+    env: { NODE_ENV: "production", CORS_ORIGIN: "" },
+  });
+  const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+    headers: { Origin: "https://untrusted.example" },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), null);
+  await server.stop();
+});
+
 test("GET /api/ready reports the seeded database ready", async () => {
   const response = await fetch(`${baseUrl}/api/ready`);
   assert.equal(response.status, 200);
@@ -236,7 +252,21 @@ test("GET /api/ready reports the seeded database ready", async () => {
 test("stations and meta return the seeded station count", async () => {
   const response = await fetch(`${baseUrl}/api/stations`);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("cache-control"), "public, max-age=30");
+  assert.equal(response.headers.get("cache-control"), "no-cache");
+  const etag = response.headers.get("etag");
+  assert.ok(etag);
+  const conditionalResponse = await new Promise((resolve, reject) => {
+    const request = httpGet(
+      `${baseUrl}/api/stations`,
+      { headers: { "If-None-Match": etag } },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve(res));
+      },
+    );
+    request.on("error", reject);
+  });
+  assert.equal(conditionalResponse.statusCode, 304);
   const stations = await response.json();
   assert.ok(Array.isArray(stations));
   assert.ok(stations.length > 1800, `expected more than 1800 stations, got ${stations.length}`);
@@ -246,7 +276,8 @@ test("stations and meta return the seeded station count", async () => {
 
   const metaResponse = await fetch(`${baseUrl}/api/meta`);
   assert.equal(metaResponse.status, 200);
-  assert.equal(metaResponse.headers.get("cache-control"), "public, max-age=30");
+  assert.equal(metaResponse.headers.get("cache-control"), "no-cache");
+  assert.ok(metaResponse.headers.get("etag"));
   const meta = await metaResponse.json();
   assert.equal(meta.totalStations, stations.length);
 });
@@ -377,14 +408,14 @@ test("POST /api/route-stations rejects malformed path points", async () => {
   assert.ok((await response.json()).error);
 });
 
-async function submitStatusReport(forwardedIp, status) {
-  return fetch(`${reportBaseUrl}/api/stations/${encodeURIComponent(firstStationId)}/report`, {
+async function submitStatusReport(forwardedIp, status, station = firstStation) {
+  return fetch(`${reportBaseUrl}/api/stations/${encodeURIComponent(station.id)}/report`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Forwarded-For": forwardedIp,
     },
-    body: JSON.stringify({ status, lat: firstStation.lat, lng: firstStation.lng }),
+    body: JSON.stringify({ status, lat: station.lat, lng: station.lng }),
   });
 }
 
@@ -422,26 +453,78 @@ test("repeat status reports from one IP do not form consensus", async () => {
   const first = await submitStatusReport("198.51.100.20", "Fault");
   assert.equal(first.status, 200);
   const firstResult = await first.json();
+  assert.equal(firstResult.outcome, "created");
   assert.equal(firstResult.isConsensus, false);
   assert.equal(firstResult.appliedStatus, "Fault");
 
   const repeat = await submitStatusReport("198.51.100.20", "Offline");
   assert.equal(repeat.status, 200);
   const repeatResult = await repeat.json();
+  assert.equal(repeatResult.outcome, "updated");
   assert.equal(repeatResult.isConsensus, false);
-  assert.equal(repeatResult.appliedStatus, "Fault");
+  assert.equal(repeatResult.appliedStatus, "Offline");
+
+  const unchanged = await submitStatusReport("198.51.100.20", "Offline");
+  assert.equal(unchanged.status, 200);
+  assert.equal((await unchanged.json()).outcome, "unchanged");
 
   const database = new Database(path.join(seededDataDir, "data.db"), { readonly: true });
   try {
-    const { count } = database
+    const report = database
       .prepare(
-        "SELECT COUNT(*) AS count FROM station_reports WHERE stationId = ? AND type = 'report' AND reporter_hash = ?",
+        "SELECT COUNT(*) AS count, MAX(status) AS status, MAX(userLat) AS userLat, MAX(userLng) AS userLng, MAX(distanceMeters) AS distanceMeters FROM station_reports WHERE stationId = ? AND type = 'report' AND reporter_hash = ?",
       )
       .get(
         firstStationId,
         createHash("sha256").update("198.51.100.20test-report-salt").digest("hex"),
       );
-    assert.equal(count, 1);
+    assert.equal(report.count, 1);
+    assert.equal(report.status, "Offline");
+    assert.ok(report.userLat === null || report.userLat === 0);
+    assert.ok(report.userLng === null || report.userLng === 0);
+    assert.equal(Number.isInteger(report.distanceMeters), true);
+  } finally {
+    database.close();
+  }
+});
+
+test("confirming twice from one IP counts only once", async () => {
+  const stationResponse = await fetch(
+    `${reportBaseUrl}/api/stations/${encodeURIComponent(firstStationId)}`,
+  );
+  const station = await stationResponse.json();
+  const url = `${reportBaseUrl}/api/stations/${encodeURIComponent(firstStationId)}/confirm`;
+  const options = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-For": "198.51.100.21",
+    },
+    body: JSON.stringify({ lat: firstStation.lat, lng: firstStation.lng }),
+  };
+  const first = await fetch(url, options);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).outcome, "created");
+  const second = await fetch(url, options);
+  assert.equal(second.status, 200);
+  const secondResult = await second.json();
+  assert.equal(secondResult.outcome, "unchanged");
+  assert.equal(secondResult.confidence.count, 1);
+  const sameStatusReport = await submitStatusReport("198.51.100.21", station.currentStatus);
+  assert.equal((await sameStatusReport.json()).outcome, "unchanged");
+  const database = new Database(path.join(seededDataDir, "data.db"), { readonly: true });
+  try {
+    const report = database
+      .prepare(
+        "SELECT COUNT(*) AS count, MAX(userLat) AS userLat, MAX(userLng) AS userLng FROM station_reports WHERE stationId = ? AND reporter_hash = ?",
+      )
+      .get(
+        firstStationId,
+        createHash("sha256").update("198.51.100.21test-report-salt").digest("hex"),
+      );
+    assert.equal(report.count, 1);
+    assert.ok(report.userLat === null || report.userLat === 0);
+    assert.ok(report.userLng === null || report.userLng === 0);
   } finally {
     database.close();
   }
@@ -464,27 +547,37 @@ test("status reports reject coordinates outside India's rough bounds", async () 
 });
 
 test("status reports from two forwarded IPs form consensus", async () => {
-  const first = await submitStatusReport("198.51.100.30", "Offline");
+  const database = new Database(path.join(seededDataDir, "data.db"), { readonly: true });
+  let consensusStation;
+  try {
+    consensusStation = database
+      .prepare("SELECT id, lat, lng FROM stations WHERE id != ? ORDER BY id LIMIT 1")
+      .get(firstStationId);
+  } finally {
+    database.close();
+  }
+
+  const first = await submitStatusReport("198.51.100.30", "Offline", consensusStation);
   assert.equal(first.status, 200);
   assert.equal((await first.json()).isConsensus, false);
 
-  const second = await submitStatusReport("198.51.100.31", "Offline");
+  const second = await submitStatusReport("198.51.100.31", "Offline", consensusStation);
   assert.equal(second.status, 200);
   assert.equal((await second.json()).isConsensus, true);
 
-  const database = new Database(path.join(seededDataDir, "data.db"), { readonly: true });
+  const hashDatabase = new Database(path.join(seededDataDir, "data.db"), { readonly: true });
   try {
-    const storedHash = database
+    const storedHash = hashDatabase
       .prepare(
         "SELECT reporter_hash FROM station_reports WHERE stationId = ? AND type = 'report' ORDER BY id DESC LIMIT 1",
       )
-      .get(firstStationId).reporter_hash;
+      .get(consensusStation.id).reporter_hash;
     const expectedHash = createHash("sha256")
       .update("198.51.100.31test-report-salt")
       .digest("hex");
     assert.equal(storedHash, expectedHash);
   } finally {
-    database.close();
+    hashDatabase.close();
   }
 });
 
@@ -507,6 +600,21 @@ test("GET /api/geocode rate limits after 30 requests", async () => {
   const limitedResponse = await fetch(`${baseUrl}/api/geocode?q=a`);
   assert.equal(limitedResponse.status, 429);
   assert.ok(limitedResponse.headers.get("retry-after"));
+});
+
+test("geocode suggestions use the local city list without contacting Nominatim", async () => {
+  const dataDir = makeTempDir();
+  const port = randomPort();
+  const server = await startServer({
+    dataDir,
+    port,
+    env: { GEOCODER_URL: "http://127.0.0.1:1/search" },
+  });
+  const response = await fetch(`http://127.0.0.1:${port}/api/geocode?q=Vellore&mode=suggest`);
+  assert.equal(response.status, 200);
+  const places = await response.json();
+  assert.ok(places.some((place) => place.label.startsWith("Vellore")));
+  await server.stop();
 });
 
 test("empty database is not ready and returns no stations", async () => {

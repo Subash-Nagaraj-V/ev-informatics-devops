@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { fetchConfidence, fetchPrediction } from "@/lib/api";
+import { fetchConfidence, fetchPrediction, subscribeToReportResults } from "@/lib/api";
 import { checkNearStation, PROXIMITY_ERROR_MESSAGE } from "@/lib/geoReport";
 import { formatDuration } from "@/lib/formatDuration";
 import { ReportStatusButtons } from "./ReportStatusButtons";
@@ -52,6 +52,23 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
     setSuccessMsg(null);
   }, [station?.id, open]);
 
+  useEffect(() => {
+    if (!station || !open) return;
+    return subscribeToReportResults((result) => {
+      if (result.stationId !== station.id) return;
+      setChecking(false);
+      if (result.error) {
+        setErrorMsg(result.error);
+        return;
+      }
+      setSuccessMsg(
+        result.outcome === "unchanged"
+          ? "You already reported this recently."
+          : "Thanks, your report was saved.",
+      );
+    });
+  }, [station, open]);
+
   async function handleYes() {
     if (!station) return;
     setChecking(true);
@@ -78,9 +95,13 @@ export function StationDetailModal({ station, open, onOpenChange, onReport, onCo
       setErrorMsg(geo.message ?? PROXIMITY_ERROR_MESSAGE);
       return;
     }
-    onReport?.(station.id, status, geo.lat, geo.lng);
+    if (!onReport) {
+      setErrorMsg("Couldn't submit your report. Please try again.");
+      return;
+    }
+    setChecking(true);
+    onReport(station.id, status, geo.lat, geo.lng);
     setShowPicker(false);
-    setSuccessMsg("Thanks — status updated!");
   }
 
   async function handleCopyCoordinates() {
