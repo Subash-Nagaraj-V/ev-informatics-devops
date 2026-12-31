@@ -3,6 +3,7 @@ import { db } from "../db/index.js";
 
 const BATCH_SIZE = 50000;
 const DEFAULT_DAYS = 28;
+const REPORT_RETENTION_DAYS = 30;
 
 export async function pruneOldEvents(days, now = new Date()) {
   const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -27,6 +28,18 @@ export async function runRetention(days) {
     console.log(`Retention: pruned ${deleted} status events older than ${days} days`);
   } catch (err) {
     console.error("Retention prune failed:", err);
+  }
+
+  try {
+    const cutoff = new Date(
+      Date.now() - REPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const { changes } = db.prepare("DELETE FROM station_reports WHERE timestamp < ?").run(cutoff);
+    console.log(
+      `Retention: pruned ${changes} station reports older than ${REPORT_RETENTION_DAYS} days`,
+    );
+  } catch (err) {
+    console.error("Report retention prune failed:", err);
   }
 
   try {

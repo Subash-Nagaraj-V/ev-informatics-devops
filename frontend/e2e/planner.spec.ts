@@ -5,11 +5,34 @@ import { gotoHydrated, mockExternal, openCombobox } from "./helpers";
 async function choosePlace(page: import("@playwright/test").Page, index: number, query: string) {
   const combobox = page.getByRole("combobox").nth(index);
   await openCombobox(combobox);
-  await page.getByPlaceholder("Type at least 3 characters… (e.g. Trichy, Madurai)").fill(query);
+  await page.getByPlaceholder("Type at least 2 characters… (e.g. Trichy, Madurai)").fill(query);
   const firstOption = page.getByRole("option").first();
   await expect(firstOption).toBeVisible();
   await firstOption.click();
 }
+
+test("typing uses local suggestions and Enter searches all places", async ({ page }) => {
+  await mockExternal(page);
+  const geocodeRequests: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/api/geocode")) geocodeRequests.push(url);
+  });
+
+  await gotoHydrated(page, "/planner");
+  await openCombobox(page.getByRole("combobox").first());
+  const input = page.getByPlaceholder("Type at least 2 characters… (e.g. Trichy, Madurai)");
+  await input.fill("Vellore");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  expect(geocodeRequests.length).toBeGreaterThan(0);
+  expect(geocodeRequests.every((url) => url.searchParams.get("mode") === "suggest")).toBeTruthy();
+
+  await input.press("Enter");
+  await expect
+    .poll(() => geocodeRequests.filter((url) => !url.searchParams.has("mode")).length)
+    .toBe(1);
+  expect(geocodeRequests.filter((url) => !url.searchParams.has("mode"))).toHaveLength(1);
+});
 
 async function planVelloreToTrichy(page: import("@playwright/test").Page) {
   await choosePlace(page, 0, "Vellore");

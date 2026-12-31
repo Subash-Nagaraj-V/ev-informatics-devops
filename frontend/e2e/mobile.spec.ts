@@ -36,14 +36,14 @@ test("@mobile planned journey controls appear before a collapsed map audit", asy
 
   const startLocation = page.getByRole("combobox").nth(0);
   await openCombobox(startLocation);
-  await page.getByPlaceholder("Type at least 3 characters… (e.g. Trichy, Madurai)").fill("Vellore");
+  await page.getByPlaceholder("Type at least 2 characters… (e.g. Trichy, Madurai)").fill("Vellore");
   const startOption = page.getByRole("option").first();
   await expect(startOption).toBeVisible();
   await startOption.click();
   const destination = page.getByRole("combobox").nth(1);
   await openCombobox(destination);
   await page
-    .getByPlaceholder("Type at least 3 characters… (e.g. Trichy, Madurai)")
+    .getByPlaceholder("Type at least 2 characters… (e.g. Trichy, Madurai)")
     .fill("Tiruchirappalli");
   const destinationOption = page.getByRole("option").first();
   await expect(destinationOption).toBeVisible();

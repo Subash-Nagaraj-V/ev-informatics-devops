@@ -40,13 +40,13 @@ const corsOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
-const corsOpen = corsOrigins.length === 0 || corsOrigins.includes("*");
+const corsOpen = corsOrigins.includes("*");
 if (process.env.NODE_ENV === "production" && !process.env.CORS_ORIGIN?.trim()) {
-  console.warn("CORS_ORIGIN is unset in production; cross-origin requests are allowed.");
+  console.warn("CORS_ORIGIN is unset in production; cross-origin requests are disabled.");
 }
-if (corsOpen) {
+if (corsOpen || (corsOrigins.length === 0 && process.env.NODE_ENV !== "production")) {
   app.use(cors());
-} else {
+} else if (corsOrigins.length > 0) {
   app.use(cors({ origin: corsOrigins }));
   console.log(`CORS restricted to: ${corsOrigins.join(", ")}`);
 }
@@ -55,11 +55,10 @@ app.use(express.json({ limit: "200kb" }));
 app.use(metricsMiddleware);
 app.use((req, res, next) => {
   if (req.method === "GET" && req.path === "/api/meta") {
-    res.set("Cache-Control", "public, max-age=30");
+    res.set("Cache-Control", "no-cache");
   }
   next();
 });
-
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.get("/api/ready", (req, res) => {
   try {

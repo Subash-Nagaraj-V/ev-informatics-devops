@@ -575,6 +575,65 @@ function formatResult(raw) {
 
 const RESULTS_LIMIT = 5;
 
+const CITY_SUGGESTIONS = [
+  { name: "Mumbai", state: "Maharashtra", lat: 19.076, lng: 72.8777, aliases: ["Bombay"] },
+  { name: "Delhi", state: "Delhi", lat: 28.6139, lng: 77.209, aliases: ["New Delhi"] },
+  { name: "Bengaluru", state: "Karnataka", lat: 12.9716, lng: 77.5946, aliases: ["Bangalore"] },
+  { name: "Hyderabad", state: "Telangana", lat: 17.385, lng: 78.4867, aliases: [] },
+  { name: "Ahmedabad", state: "Gujarat", lat: 23.0225, lng: 72.5714, aliases: [] },
+  { name: "Chennai", state: "Tamil Nadu", lat: 13.0827, lng: 80.2707, aliases: ["Madras"] },
+  { name: "Kolkata", state: "West Bengal", lat: 22.5726, lng: 88.3639, aliases: ["Calcutta"] },
+  { name: "Surat", state: "Gujarat", lat: 21.1702, lng: 72.8311, aliases: [] },
+  { name: "Pune", state: "Maharashtra", lat: 18.5204, lng: 73.8567, aliases: ["Poona"] },
+  { name: "Jaipur", state: "Rajasthan", lat: 26.9124, lng: 75.7873, aliases: [] },
+  { name: "Lucknow", state: "Uttar Pradesh", lat: 26.8467, lng: 80.9462, aliases: [] },
+  { name: "Kanpur", state: "Uttar Pradesh", lat: 26.4499, lng: 80.3319, aliases: [] },
+  { name: "Nagpur", state: "Maharashtra", lat: 21.1458, lng: 79.0882, aliases: [] },
+  { name: "Indore", state: "Madhya Pradesh", lat: 22.7196, lng: 75.8577, aliases: [] },
+  { name: "Bhopal", state: "Madhya Pradesh", lat: 23.2599, lng: 77.4126, aliases: [] },
+  {
+    name: "Visakhapatnam",
+    state: "Andhra Pradesh",
+    lat: 17.6868,
+    lng: 83.2185,
+    aliases: ["Vizag"],
+  },
+  { name: "Vadodara", state: "Gujarat", lat: 22.3072, lng: 73.1812, aliases: ["Baroda"] },
+  { name: "Coimbatore", state: "Tamil Nadu", lat: 11.0168, lng: 76.9558, aliases: [] },
+  {
+    name: "Tiruchirappalli",
+    state: "Tamil Nadu",
+    lat: 10.7905,
+    lng: 78.7047,
+    aliases: ["Trichy"],
+  },
+  { name: "Vellore", state: "Tamil Nadu", lat: 12.9165, lng: 79.1325, aliases: [] },
+  { name: "Madurai", state: "Tamil Nadu", lat: 9.9252, lng: 78.1198, aliases: [] },
+  { name: "Kochi", state: "Kerala", lat: 9.9312, lng: 76.2673, aliases: ["Cochin"] },
+  { name: "Mysuru", state: "Karnataka", lat: 12.2958, lng: 76.6394, aliases: ["Mysore"] },
+  { name: "Mangaluru", state: "Karnataka", lat: 12.9141, lng: 74.856, aliases: ["Mangalore"] },
+  { name: "Bhubaneswar", state: "Odisha", lat: 20.2961, lng: 85.8245, aliases: [] },
+  { name: "Chandigarh", state: "Chandigarh", lat: 30.7333, lng: 76.7794, aliases: [] },
+];
+
+export function suggestPlaces(query) {
+  const normalizedQuery = normalizeForCompare(query);
+  if (!normalizedQuery) return [];
+
+  return CITY_SUGGESTIONS.filter((city) =>
+    [city.name, ...city.aliases].some((name) =>
+      normalizeForCompare(name).includes(normalizedQuery),
+    ),
+  )
+    .slice(0, RESULTS_LIMIT)
+    .map((city) => ({
+      label: `${city.name}, ${city.state}`,
+      lat: city.lat,
+      lng: city.lng,
+      type: "city",
+    }));
+}
+
 /**
  * Geocodes a free-text place query against Nominatim, biased to India, and
  * returns up to 5 disambiguated {label, lat, lng, type} results — covering

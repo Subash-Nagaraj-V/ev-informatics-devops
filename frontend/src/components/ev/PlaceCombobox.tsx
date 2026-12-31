@@ -14,8 +14,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { geocodePlace, type GeocodeResult } from "@/lib/api";
 
-const MIN_QUERY_LENGTH = 3;
-const DEBOUNCE_MS = 500;
+const MIN_QUERY_LENGTH = 2;
+const DEBOUNCE_MS = 300;
 
 interface Props {
   value: GeocodeResult | null;
@@ -24,15 +24,14 @@ interface Props {
   id?: string;
 }
 
-// Real geocoding via the backend's /api/geocode proxy (Nominatim/OpenStreetMap,
-// biased to India) â€” replaces the old hand-curated city list. Selection is
-// required: `value` only ever holds a place the user actually picked from the
-// dropdown, never raw typed text, so a route can never silently resolve to
-// the wrong place (e.g. a state capital when "Trichy district" was meant).
+// Typing searches local city suggestions through the backend; explicit full
+// searches use its Nominatim proxy. Selection is required: `value` only ever
+// holds a place the user picked from the dropdown, never raw typed text.
 export function PlaceCombobox({ value, onChange, placeholder = "Search a placeâ€¦", id }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<"suggest" | "full">("suggest");
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query), DEBOUNCE_MS);
@@ -45,11 +44,17 @@ export function PlaceCombobox({ value, onChange, placeholder = "Search a placeâ€
     isFetching,
     isError,
   } = useQuery({
-    queryKey: ["geocode", trimmed],
-    queryFn: () => geocodePlace(trimmed),
+    queryKey: ["geocode", trimmed, searchMode],
+    queryFn: () =>
+      searchMode === "suggest" ? geocodePlace(trimmed, "suggest") : geocodePlace(trimmed),
     enabled: open && trimmed.length >= MIN_QUERY_LENGTH,
     staleTime: 5 * 60 * 1000,
   });
+
+  function searchAllPlaces() {
+    setSearchMode("full");
+    setDebouncedQuery(query);
+  }
 
   return (
     <Popover
@@ -63,6 +68,7 @@ export function PlaceCombobox({ value, onChange, placeholder = "Search a placeâ€
           // fresh short query.
           setQuery("");
           setDebouncedQuery("");
+          setSearchMode("suggest");
         }
       }}
     >
@@ -85,15 +91,25 @@ export function PlaceCombobox({ value, onChange, placeholder = "Search a placeâ€
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0">
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder="Type at least 3 charactersâ€¦ (e.g. Trichy, Madurai)"
+            placeholder="Type at least 2 charactersâ€¦ (e.g. Trichy, Madurai)"
             value={query}
-            onValueChange={setQuery}
+            onValueChange={(nextQuery) => {
+              setQuery(nextQuery);
+              setSearchMode("suggest");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && query.trim().length >= MIN_QUERY_LENGTH) {
+                event.preventDefault();
+                event.stopPropagation();
+                searchAllPlaces();
+              }
+            }}
             className="font-sans"
           />
           <CommandList>
             {trimmed.length < MIN_QUERY_LENGTH && (
               <div className="px-3 py-6 text-center font-sans text-xs text-muted-foreground">
-                Keep typing to search real places (min {MIN_QUERY_LENGTH} characters)â€¦
+                Keep typing to search places (min {MIN_QUERY_LENGTH} characters)â€¦
               </div>
             )}
             {trimmed.length >= MIN_QUERY_LENGTH && isFetching && (
@@ -146,6 +162,22 @@ export function PlaceCombobox({ value, onChange, placeholder = "Search a placeâ€
                   );
                 })}
               </CommandGroup>
+            )}
+            {query.trim().length >= MIN_QUERY_LENGTH && (
+              <div className="flex items-center justify-between gap-2 border-t border-border p-2">
+                <span className="font-sans text-xs text-muted-foreground">
+                  Press Enter to search all places
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={searchAllPlaces}
+                  className="shrink-0 font-sans text-xs"
+                >
+                  Search places
+                </Button>
+              </div>
             )}
           </CommandList>
         </Command>
