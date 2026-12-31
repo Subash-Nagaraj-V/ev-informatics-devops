@@ -70,9 +70,9 @@ db.exec(`
     stationId TEXT NOT NULL,
     type TEXT NOT NULL, -- 'confirm' | 'report'
     status TEXT NOT NULL,
-    userLat REAL NOT NULL,
-    userLng REAL NOT NULL,
-    distanceMeters REAL NOT NULL,
+    userLat REAL,
+    userLng REAL,
+    distanceMeters INTEGER NOT NULL DEFAULT 0,
     timestamp TEXT NOT NULL
   );
 
@@ -83,6 +83,19 @@ const reportColumns = db.prepare("PRAGMA table_info(station_reports)").all();
 if (!reportColumns.some((column) => column.name === "reporter_hash")) {
   db.exec("ALTER TABLE station_reports ADD COLUMN reporter_hash TEXT");
 }
+if (!reportColumns.some((column) => column.name === "distanceMeters")) {
+  db.exec("ALTER TABLE station_reports ADD COLUMN distanceMeters INTEGER NOT NULL DEFAULT 0");
+}
+
+const reporterCoordinateColumns = db.prepare("PRAGMA table_info(station_reports)").all();
+const coordinatesAreNotNull = reporterCoordinateColumns
+  .filter((column) => column.name === "userLat" || column.name === "userLng")
+  .some((column) => column.notnull === 1);
+db.prepare(
+  `UPDATE station_reports SET userLat = ${coordinatesAreNotNull ? "0" : "NULL"}, userLng = ${coordinatesAreNotNull ? "0" : "NULL"}
+   WHERE userLat IS NOT NULL OR userLng IS NOT NULL`,
+).run();
+export const REPORT_COORDINATE_PLACEHOLDER = coordinatesAreNotNull ? 0 : null;
 
 export const STATUSES = ["Available", "Charging", "Fault", "Offline"];
 export const SOURCES = ["simulated", "user-reported"];

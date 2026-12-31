@@ -50,6 +50,32 @@
      --env-file deploy/.env.production up -d --build
    ```
 
+## Deploying on Render (free)
+
+Create two web services from this repository's `main` branch.
+
+**Backend service**
+
+- Root directory: `server`
+- Build command: `npm ci && npm run seed`
+- Start command: `npm start`
+- Environment: `NODE_VERSION=22`, `NODE_ENV=production`, `TZ=Asia/Kolkata`,
+  `TRUST_PROXY=1`, `REPORT_SALT`, `NOMINATIM_CONTACT_EMAIL`, and
+  `CORS_ORIGIN` set to the frontend service address.
+
+**Frontend service**
+
+- Root directory: `frontend`
+- Build command: `npm ci && npm run build`
+- Start command: `node dist/server/index.mjs`
+- Environment: `NODE_VERSION=22` and `VITE_API_BASE` set to the backend service
+  address.
+
+Free services sleep after 15 idle minutes. The database resets on restart or
+redeploy, so driver reports are lost. Station status is simulated; people
+sharing one IP count as one reporter, and GPS coordinates can be faked.
+Backups contain report data, so copy them off the server and encrypt them.
+
 ## Security checklist
 
 - Keep the host firewall enabled and allow only ports 22, 80, and 443.
@@ -67,7 +93,7 @@ Run `openssl rand -hex 32` to generate secrets.
 | `PORT` | `5000` | Port the server listens on. |
 | `NODE_ENV` | `development` | Runtime mode; production also protects metrics. |
 | `DATA_DIR` | Database: `server/`; caches: `server/src/db/` | Shared database and cache directory when explicitly set. |
-| `CORS_ORIGIN` | Unset (open) | Comma-separated allowed browser origins. |
+| `CORS_ORIGIN` | Unset (development: open; production: same-origin only) | Comma-separated allowed browser origins; `*` explicitly allows all origins. |
 | `TRUST_PROXY` | Off | Proxy hops or Express proxy trust setting. |
 | `REPORT_SALT` | Unset | Secret appended to report-device IP hashes. |
 | `METRICS_TOKEN` | Unset | Bearer token required for `/metrics` in production. |
