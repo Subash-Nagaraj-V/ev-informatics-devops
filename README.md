@@ -69,3 +69,37 @@ cd frontend && npm run shots
 - A broken release was rolled back automatically.
 - Frontend rolling restart: 215 requests, 0 failures.
 - Backend outage detected by a Prometheus alert: [incident report](docs/INCIDENT-001.md).
+
+## DevOps architecture
+
+```mermaid
+flowchart LR
+  Dev[Developer] -->|pull request| GH[GitHub]
+  GH --> CI[GitHub Actions: test, lint, scan, build]
+  CI -->|main only| REG[GitHub Container Registry]
+  J[Jenkins on laptop] -->|polls main| GH
+  J -->|kubectl apply, rollback on failure| K
+  REG -->|image pull| K
+  subgraph K[kind cluster]
+    FE[Frontend x2]
+    BE[Backend x1 + SQLite volume]
+    P[Prometheus] -->|scrapes| BE
+  end
+```
+
+## Run on Kubernetes
+
+Needs Docker, kind and kubectl.
+
+```bash
+kind create cluster --name ev
+kubectl create secret generic metrics-token --from-literal=token="$(openssl rand -hex 32)"
+kubectl apply -k k8s/base
+kubectl apply -k k8s/monitoring
+kubectl rollout status deploy/backend
+kubectl port-forward svc/backend 5000:5000 &
+kubectl port-forward svc/frontend 8090:3000 &
+kubectl port-forward deploy/prometheus 9090:9090 &
+```
+
+App: http://localhost:8090/map. Alerts: http://localhost:9090/alerts
