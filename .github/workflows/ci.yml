@@ -37,8 +37,11 @@ jobs:
       - run: npm run build
 
   images:
-    needs: [backend, frontend]
+    needs: [backend, frontend, secrets]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t ev-backend ./server
@@ -46,6 +49,19 @@ jobs:
       - run: |
           for img in ev-backend ev-frontend; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$img"
+          done
+      - name: Publish scanned images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for app in backend frontend; do
+            img="ghcr.io/subash-nagaraj-v/ev-informatics-$app"
+            for tag in "$GITHUB_SHA" latest; do
+              docker tag "ev-$app" "$img:$tag"
+              docker push "$img:$tag"
+            done
           done
 
   secrets:
