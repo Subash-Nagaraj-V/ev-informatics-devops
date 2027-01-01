@@ -43,3 +43,15 @@ jobs:
       - uses: actions/checkout@v6
       - run: docker build -t ev-backend ./server
       - run: docker build -t ev-frontend ./frontend
+      - run: |
+          for img in ev-backend ev-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$img"
+          done
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact -v
