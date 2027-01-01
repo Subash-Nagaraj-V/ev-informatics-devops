@@ -1,26 +1,26 @@
 # syntax=docker/dockerfile:1
 
-# Debian-based (not alpine) so better-sqlite3's prebuilt native binary — built
-# against glibc — installs without needing a C++ toolchain in the image.
-FROM node:22-bookworm-slim
-
+# ---- Build stage: compilers in case the prebuilt binary can't be downloaded ----
+FROM node:22-bookworm-slim AS builder
 WORKDIR /app
-
-# Installing deps before copying source means `docker build` only re-runs
-# `npm ci` when package.json/package-lock.json actually change, not on
-# every code edit — the slow step gets cached.
-COPY package.json package-lock.json* ./
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
+ENV npm_config_nodedir=/usr/local
+COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY src ./src
-
-RUN mkdir -p /app/data && chown -R node:node /app
+# ---- Runtime stage ----
+FROM node:22-bookworm-slim
+WORKDIR /app
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node package.json ./
+COPY --chown=node:node src ./src
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 
 ENV DATA_DIR=/app/data
 ENV NODE_ENV=production
 ENV PORT=5000
-
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
