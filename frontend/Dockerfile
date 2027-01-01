@@ -35,6 +35,7 @@ WORKDIR /app
 # own runtime dependencies into dist/server, so the final image needs
 # nothing but the build output — no node_modules, no source, no dev deps.
 COPY --from=builder /app/dist ./dist
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn*
 USER node
 
 ENV NODE_ENV=production
