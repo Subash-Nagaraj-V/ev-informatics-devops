@@ -1,4 +1,6 @@
 # EV Charging Informatics Platform
+[![CI](https://github.com/Subash-Nagaraj-V/ev-informatics-devops/actions/workflows/ci.yml/badge.svg)](https://github.com/Subash-Nagaraj-V/ev-informatics-devops/actions/workflows/ci.yml)
+
 
 An EV charging station map and trip planner for India.
 It combines local data, status reports, wait-time predictions, and routing.
