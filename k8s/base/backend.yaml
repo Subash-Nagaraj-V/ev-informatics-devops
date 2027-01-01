@@ -29,6 +29,7 @@ spec:
           env:
             - {name: CORS_ORIGIN, value: "http://localhost:8090"}
             - {name: TZ, value: Asia/Kolkata}
+            - {name: METRICS_TOKEN, valueFrom: {secretKeyRef: {name: metrics-token, key: token, optional: true}}}
           readinessProbe: {httpGet: {path: /api/ready, port: 5000}, periodSeconds: 5}
           livenessProbe: {httpGet: {path: /api/health, port: 5000}, initialDelaySeconds: 15}
           resources:
