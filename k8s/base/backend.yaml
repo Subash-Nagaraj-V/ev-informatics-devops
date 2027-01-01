@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: backend-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend}
+spec:
+  replicas: 1                # SQLite: one writer only
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000}
+      initContainers:
+        - name: seed
+          image: ghcr.io/subash-nagaraj-v/ev-informatics-backend:latest
+          command: [sh, -c, "cp -n src/db/ocm-raw-cache.json src/db/overpass-cache.json /app/data/ && node src/db/seed.js"]
+          env: [{name: HISTORY_DAYS, value: "2"}]
+          volumeMounts: [{name: data, mountPath: /app/data}]
+      containers:
+        - name: backend
+          image: ghcr.io/subash-nagaraj-v/ev-informatics-backend:latest
+          ports: [{containerPort: 5000}]
+          env:
+            - {name: CORS_ORIGIN, value: "http://localhost:8090"}
+            - {name: TZ, value: Asia/Kolkata}
+          readinessProbe: {httpGet: {path: /api/ready, port: 5000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /api/health, port: 5000}, initialDelaySeconds: 15}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /app/data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: backend-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend}
+spec:
+  selector: {app: backend}
+  ports: [{port: 5000, targetPort: 5000}]
