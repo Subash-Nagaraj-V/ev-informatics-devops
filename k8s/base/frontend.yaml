@@ -15,7 +15,7 @@ spec:
         - name: frontend
           image: ghcr.io/subash-nagaraj-v/ev-informatics-frontend:latest
           ports: [{containerPort: 3000}]
-          readinessProbe: {httpGet: {path: /, port: 3000}, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /broken, port: 3000}, periodSeconds: 5}
           livenessProbe: {httpGet: {path: /, port: 3000}, initialDelaySeconds: 15}
           resources:
             requests: {cpu: 50m, memory: 96Mi}
