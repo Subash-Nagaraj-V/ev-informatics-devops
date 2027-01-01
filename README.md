@@ -61,3 +61,11 @@ cd frontend && npm run shots
 - Map and amenity data use OpenStreetMap contributors.
 - Live status and status history are simulated unless a driver reports status.
 - Open Charge Map queries are capped at 2,000 records.
+
+## DevOps results
+
+- CI blocks merges on failed tests, leaked secrets or fixable high/critical image vulnerabilities.
+- Jenkins deploys each commit on `main` to a local Kubernetes (kind) cluster.
+- A broken release was rolled back automatically.
+- Frontend rolling restart: 215 requests, 0 failures.
+- Backend outage detected by a Prometheus alert: [incident report](docs/INCIDENT-001.md).
