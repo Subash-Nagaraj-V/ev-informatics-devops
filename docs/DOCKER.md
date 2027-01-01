@@ -75,8 +75,7 @@ public domain — pass it as a build arg:
 docker build --build-arg VITE_API_BASE=https://api.yourdomain.com -f frontend/Dockerfile -t ev-frontend frontend
 ```
 
-and make sure the backend's CORS (`server/src/index.js`, currently
-allow-all via the `cors` package's defaults) and published port match.
+and make sure the backend's CORS (the `CORS_ORIGIN` variable) and published port match.
 Compose accepts the same setting from the environment, defaulting to
 `http://localhost:5000`. An empty value is only appropriate when the frontend
 serves `/api` from the same domain:

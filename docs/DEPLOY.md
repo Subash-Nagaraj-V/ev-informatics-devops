@@ -4,11 +4,11 @@
    Allow SSH only with SSH keys, and disable password authentication.
 2. Install Docker Engine and the Docker Compose plugin using Docker's
    Ubuntu packages. Add the deployment user to the `docker` group.
-3. Clone the private repository with a read-only deploy key:
+3. Clone the repository:
 
    ```bash
-   git clone git@github.com:Subash-Nagaraj-V/ev-informatics.git
-   cd ev-informatics
+   git clone https://github.com/Subash-Nagaraj-V/ev-informatics-devops.git
+   cd ev-informatics-devops
    ```
 
 4. Copy the environment template, restrict it, and fill in real values:
@@ -82,7 +82,6 @@ Backups contain report data, so copy them off the server and encrypt them.
 - Enable automatic Ubuntu security updates.
 - Do not publish backend or frontend container ports outside Caddy.
 - Never commit `deploy/.env.production` or any other environment secret.
-- Keep the repository private.
 
 ## Configuration
 
