@@ -4,11 +4,11 @@ Date: 2027-01-01. Local time (IST), accurate to about 15 s.
 
 | Time | Event |
 |---|---|
-| 15:24:01 | Prometheus first saw the backend down |
+| 15:34:20 | Prometheus first saw the backend down |
 | 15:35:21 | BackendDown alert fired |
 | 15:36:46 | Backend scraped successfully again |
 
-Downtime seen by monitoring: 765 s. Time to alert: 680 s.
+Downtime seen by monitoring: 146 s. Time to alert: 61 s.
 
 ## Cause
 Backend deliberately scaled to 0 replicas to test detection.
